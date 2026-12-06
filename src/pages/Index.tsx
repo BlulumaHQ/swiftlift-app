@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { PRICING, formatPrice } from "@/lib/pricing";
+import PriceBuilder from "@/components/PriceBuilder";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
 import { translations, t } from "@/lib/translations";
 import Header from "@/components/Header";
@@ -1040,6 +1041,8 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
               {lang === "en" ? "" : " 接客製化專案。"}
             </p>
           </div>
+
+          <PriceBuilder lang={lang} onCta={scrollToForm} />
         </div>
       </section>
 
