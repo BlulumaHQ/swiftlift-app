@@ -842,7 +842,7 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
         <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-[1.08fr_1fr] lg:gap-14">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white py-1.5 pl-1.5 pr-3.5 text-[0.8rem] font-semibold">
-              <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[hsl(var(--highlight))] px-2.5 py-0.5 font-display font-extrabold italic">{lang === "en" ? "48 HRS" : "48 小時"}</span>
+              <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[hsl(var(--highlight))] px-2.5 py-0.5 font-display font-extrabold italic">{lang === "en" ? "24 HRS" : "24 小時"}</span>
               <span>{lang === "en" ? "Your 2 free previews — within 24 hours" : "24小時內收到您的2個免費預覽"}</span>
             </div>
             <h1 className="mt-5 font-display text-[2.15rem] font-black leading-[1.04] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.15rem] xl:text-[3.4rem]">

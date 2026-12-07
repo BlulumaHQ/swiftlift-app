@@ -20,7 +20,7 @@ Your Project ID: {{PROJECT_ID}}
 
 We're currently creating 2 live website preview concepts for your business.
 
-You can expect them within 48 hours.
+You can expect them within 24 hours.
 
 No action is needed for now — we'll email you as soon as they're ready.
 
