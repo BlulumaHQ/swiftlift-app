@@ -29,16 +29,16 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         q: { en: "Who builds my website?", zh: "誰來製作我的網站？" },
         a: {
-          en: "Our AI system builds it, and Sony Lin personally reviews every website before you see it.",
-          zh: "由我們的 AI 系統製作，每個網站在您看到之前，Sony Lin 都會親自審核。",
+          en: "Our AI system builds four designs in minutes, and Sony Lin picks the best two for you. Previews are AI design drafts so you can judge the look; before launch, Sony checks, fixes and tests every page by hand.",
+          zh: "AI 系統幾分鐘內做出 4 個設計，由 Sony Lin 為您挑出最好的 2 個。預覽是讓您先看風格的 AI 設計初稿；上線前，Sony 會逐頁親自檢查、修正並測試。",
         },
       },
       {
         home: 4,
         q: { en: "How fast is it?", zh: "速度有多快？" },
         a: {
-          en: "You'll get 2 live previews within 48 hours. Most websites go live within 7 days of your approval.",
-          zh: "48 小時內收到 2 個即時預覽。大多數網站在您確認後 7 天內上線。",
+          en: "You'll get 2 live previews within 24 hours. Most websites go live within 7 days of your approval.",
+          zh: "24 小時內收到 2 個即時預覽。大多數網站在您確認後 7 天內上線。",
         },
       },
       {
@@ -78,8 +78,8 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         q: { en: "How long are previews available?", zh: "預覽開放多久？" },
         a: {
-          en: "Your preview links stay open for 72 hours, and we'll send you reminders before they expire.",
-          zh: "預覽連結開放 72 小時，到期前我們會寄提醒給您。",
+          en: "Your first preview links stay open for 72 hours (the timer at the top shows exactly how long is left), and we'll remind you before they expire. Your final preview, after revisions, stays open for 7 days.",
+          zh: "第一次的預覽連結開放 72 小時（頂部倒數會顯示剩餘時間），到期前我們會提醒您。修改完成後的最終預覽開放 7 天。",
         },
       },
       {
@@ -93,15 +93,15 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         home: 6,
         q: { en: "How do I get the website I actually want?", zh: "怎樣才能得到我真正想要的網站？" },
         a: {
-          en: "Tell us everything during your revision rounds — colors, layout, wording, photos, even \"A's colors with B's layout.\" The more complete your notes, the closer we get to your dream website. You get 2 full rounds, so send all your changes at once.",
-          zh: "在修改階段把所有想法都告訴我們——顏色、版面、文字、照片，甚至「A 的配色加 B 的版面」。您的說明越完整，我們越能做出您理想中的網站。總共 2 輪完整修改，請一次送出所有修改。",
+          en: "Tell us everything during your revision rounds — colors, layout, wording, photos, even \"A's colors with B's layout.\" The more complete your notes, the closer we get to your dream website. You get 3 full rounds, so send all your changes for each round at once.",
+          zh: "在修改階段把所有想法都告訴我們——顏色、版面、文字、照片，甚至「A 的配色加 B 的版面」。您的說明越完整，我們越能做出您理想中的網站。總共 3 輪完整修改，每一輪請一次送出所有修改。",
         },
       },
       {
         q: { en: "What counts as a revision round?", zh: "怎樣算一輪修改？" },
         a: {
-          en: "One round is one complete set of changes sent through our online revision form (you can attach screenshots). You get 2 rounds included. Extra rounds are $45 each.",
-          zh: "一輪是透過線上修改表單送出的一整組修改（可附截圖）。包含 2 輪，額外每輪 $45。",
+          en: "One round is one complete set of changes sent through our online revision form (you can attach screenshots). You get 3 rounds included. Extra rounds are $45 each.",
+          zh: "一輪是透過線上修改表單送出的一整組修改（可附截圖）。包含 3 輪，額外每輪 $45。",
         },
       },
     ],

@@ -162,7 +162,7 @@ const CASES: Record<CaseKey, CaseData> = {
 
 const STEPS = [
   { n: "01", title: "Send your current website", body: "Share your web address and a few details about your business. Free, no commitment." },
-  { n: "02", title: "Get 2 live previews in 48 hours", body: "Two complete, clickable redesigns — not mockups. Browse both on your phone and desktop." },
+  { n: "02", title: "Get 2 live previews within 24 hours", body: "Two complete, clickable redesigns — not mockups. Browse both on your phone and desktop." },
   { n: "03", title: "Pick one and launch", body: "Revise it twice, then pay only once you're happy. We connect your domain and go live." },
 ];
 
@@ -215,7 +215,7 @@ const IndustryContent = () => {
           <p className="text-lg text-white/75 leading-relaxed max-w-2xl">{page.intro}</p>
           <div className="mt-10 flex flex-wrap items-center gap-4">
             <CTA />
-            <span className="text-sm text-white/60">2 live previews in 48 hours · From $299 · Pay only if you love it</span>
+            <span className="text-sm text-white/60">2 live previews within 24 hours · From $299 · Pay only if you love it</span>
           </div>
         </div>
       </section>
@@ -332,7 +332,7 @@ const IndustryContent = () => {
             <div className="rounded-2xl border border-border bg-card p-6">
               <p className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground">A · Classic Facelift</p>
               <p className="mt-2 text-4xl font-black text-foreground">$299 <span className="text-base font-bold text-muted-foreground">USD</span></p>
-              <p className="mt-3 text-base text-muted-foreground">A clean, professional website — up to 5–7 pages, mobile responsive, contact form, free hosting, 2 rounds of revisions.</p>
+              <p className="mt-3 text-base text-muted-foreground">A clean, professional website — up to 5–7 pages, mobile responsive, contact form, free hosting, 3 rounds of revisions.</p>
             </div>
             <div className="rounded-2xl border-2 bg-card p-6" style={{ borderColor: accent }}>
               <p className="text-sm font-bold uppercase tracking-[0.2em]" style={{ color: accent }}>B · Growth Facelift</p>
@@ -368,7 +368,7 @@ const IndustryContent = () => {
       <section className="py-20 sm:py-28 px-6 relative overflow-hidden" style={{ background: "linear-gradient(180deg, hsl(220 45% 6%) 0%, hsl(225 40% 10%) 100%)" }}>
         <div className="relative z-10 max-w-3xl mx-auto text-center">
           <h2 className="text-3xl sm:text-4xl font-black text-white leading-[1.1]">Get 2 free redesign previews of your website</h2>
-          <p className="mt-5 text-lg text-white/60">No upfront payment · No obligation · Live in 48 hours</p>
+          <p className="mt-5 text-lg text-white/60">No upfront payment · No obligation · Previews within 24 hours</p>
           <div className="mt-10"><CTA /></div>
           <div className="mt-12 text-sm text-white/50">
             We also redesign websites for{" "}

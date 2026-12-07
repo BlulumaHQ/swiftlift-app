@@ -14,7 +14,7 @@ const sections: LegalSection[] = [
   {
     title: { en: "Packages and revisions", zh: "方案與修改" },
     body: [
-      { en: "Each package includes the pages, features and revision rounds listed on our website at the time you order. Your package includes 2 rounds of revisions; please send all of your changes together in each round. Extra revision rounds, additional pages and add-ons are charged at the prices listed on our website.", zh: "每個方案包含下單時網站上列出的頁面、功能與修改次數。方案含 2 輪修改，請每一輪把所有修改一次提出。額外的修改輪數、頁面與加購項目，依網站上列出的價格收費。" },
+      { en: "Each package includes the pages, features and revision rounds listed on our website at the time you order. Your package includes 3 rounds of revisions; please send all of your changes together in each round. Extra revision rounds, additional pages and add-ons are charged at the prices listed on our website.", zh: "每個方案包含下單時網站上列出的頁面、功能與修改次數。方案含 3 輪修改，請每一輪把所有修改一次提出。額外的修改輪數、頁面與加購項目，依網站上列出的價格收費。" },
     ],
   },
   {

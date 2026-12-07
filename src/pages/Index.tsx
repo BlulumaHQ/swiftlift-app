@@ -115,7 +115,7 @@ const SuccessSection = ({ email, clientId, isDark }: { email: string; clientId?:
         <div className={`pt-3 border-t flex items-center gap-3 ${isDark ? "border-white/10" : "border-border"}`}>
           <Clock size={16} className={`flex-shrink-0 ${isDark ? "text-white/50" : "text-muted-foreground"}`} />
           <p className={`text-sm ${isDark ? "text-white/60" : "text-muted-foreground"}`}>
-            {lang === "en" ? "Estimated delivery: Within 24–48 hours" : "預計交付：24–48小時內"}
+            {lang === "en" ? "Estimated delivery: Within 24 hours" : "預計交付：24 小時內"}
           </p>
         </div>
       </div>
@@ -579,7 +579,7 @@ const ShotTag = ({ after, lang, className = "" }: { after?: boolean; lang: strin
   </span>
 );
 
-/* ── Hero visual: stacked before / after with the 48-hour sticker ── */
+/* ── Hero visual: stacked before / after with the 24-hour sticker ── */
 const HeroBeforeAfter = () => {
   const { lang } = useLanguage();
   return (
@@ -593,7 +593,7 @@ const HeroBeforeAfter = () => {
         <ShotTag after lang={lang} className="left-4 top-4" />
       </figure>
       <div aria-hidden="true" className="absolute bottom-0 left-[30%] flex h-[88px] w-[88px] -rotate-[10deg] flex-col items-center justify-center rounded-full bg-[hsl(var(--highlight))] font-display italic leading-none text-foreground shadow-[0_10px_24px_-10px_rgba(14,20,36,0.4)] sm:h-28 sm:w-28">
-        <span className="text-[1.9rem] font-black sm:text-[2.4rem]">48</span>
+        <span className="text-[1.9rem] font-black sm:text-[2.4rem]">24</span>
         <span className="mt-0.5 text-[0.62rem] font-extrabold tracking-[0.06em] sm:text-xs">{lang === "en" ? "HOURS" : "小時"}</span>
       </div>
     </div>
@@ -704,7 +704,7 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
           "Contact form included",
           "Live within 7 days of approval",
           "Free hosting (no monthly fees)",
-          "2 rounds of revisions included",
+          "3 rounds of revisions included",
         ]
       : [
           "簡潔、現代的設計",
@@ -714,7 +714,7 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
           "包含聯絡表單",
           "確認後 7 天內上線",
           "免費託管（無月費）",
-          "包含 2 輪修改",
+          "包含 3 輪修改",
         ],
   };
 
@@ -736,7 +736,7 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
           "More refined and premium visual polish",
           "Stronger business positioning",
           "Priority build slot",
-          "2 rounds of revisions included",
+          "3 rounds of revisions included",
         ]
       : [
           "包含 Classic Facelift 的所有內容",
@@ -749,7 +749,7 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
           "更精緻和高端的視覺效果",
           "更強的商業定位",
           "優先建構時段",
-          "包含 2 輪修改",
+          "包含 3 輪修改",
         ],
   };
 
@@ -807,20 +807,20 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
       desc: lang === "en" ? "Paste your current URL and email. Takes 30 seconds." : "貼上您現有的網址和郵箱，只需 30 秒。",
     },
     {
-      title: lang === "en" ? "Get 2 live previews in 48 hours" : "48 小時內收到 2 個即時預覽",
-      desc: lang === "en" ? "A Classic Facelift and a Growth Facelift — real sites you can click through. Preview links stay open for 72 hours." : "一個 Classic Facelift、一個 Growth Facelift——可以點擊瀏覽的真實網站。預覽連結開放 72 小時。",
+      title: lang === "en" ? "Get 2 live previews within 24 hours" : "24 小時內收到 2 個即時預覽",
+      desc: lang === "en" ? "AI builds 4 designs; our designer picks the best Classic Facelift and Growth Facelift for you. Real sites you can click through, open for 72 hours." : "AI 做出 4 個設計，由設計師為您挑出最好的 Classic Facelift 和 Growth Facelift——可以點擊瀏覽的真實網站，開放 72 小時。",
     },
     {
-      title: lang === "en" ? "Pick your favorite" : "選出您最喜歡的",
-      desc: lang === "en" ? "One click. No payment yet." : "一鍵選擇，還不用付款。",
+      title: lang === "en" ? "Choose your favorite" : "選出您最喜歡的",
+      desc: lang === "en" ? "Press Choose on the one you love. No payment yet." : "在喜歡的版本按 Choose，還不用付款。",
     },
     {
-      title: lang === "en" ? "2 rounds of revisions" : "2 輪修改",
-      desc: lang === "en" ? "Send all your changes through a simple online form." : "透過簡單的線上表單一次送出所有修改。",
+      title: lang === "en" ? "3 rounds of revisions" : "3 輪修改",
+      desc: lang === "en" ? "Big things, then details, then final polish. 1–2 business days per round. Then our designer checks every page and sends your final preview." : "先改大方向、再改細節、最後修飾，每輪 1–2 個工作天。之後設計師逐頁檢查，寄出最終預覽。",
     },
     {
       title: lang === "en" ? "Approve & pay" : "確認並付款",
-      desc: lang === "en" ? "Pay only once you're happy. Then fill in a quick launch form (domain, hosting, email)." : "滿意了才付款，接著填一張簡短的上線表單（網域、主機、郵箱）。",
+      desc: lang === "en" ? "Press Buy on your final preview, only once you're happy. Then fill in a quick launch form (domain, hosting, email)." : "在最終預覽按 Buy，滿意了才付款，接著填一張簡短的上線表單（網域、主機、郵箱）。",
       highlight: true,
     },
     {
@@ -843,18 +843,18 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
           <div className="min-w-0">
             <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white py-1.5 pl-1.5 pr-3.5 text-[0.8rem] font-semibold">
               <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[hsl(var(--highlight))] px-2.5 py-0.5 font-display font-extrabold italic">{lang === "en" ? "48 HRS" : "48 小時"}</span>
-              <span>{lang === "en" ? "Your 2 free previews — in 48 hours" : "48小時內收到您的2個免費預覽"}</span>
+              <span>{lang === "en" ? "Your 2 free previews — within 24 hours" : "24小時內收到您的2個免費預覽"}</span>
             </div>
             <h1 className="mt-5 font-display text-[2.15rem] font-black leading-[1.04] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.15rem] xl:text-[3.4rem]">
               {variant === "start"
                 ? (lang === "en" ? <>Your Website Exists. Your Phone Should Be <span className="sl-highlight italic text-[hsl(var(--accent-purple))]">Ringing More.</span></> : <>您的網站已存在。<span className="sl-highlight italic text-[hsl(var(--accent-purple))]">您的電話應該響更多。</span></>)
-                : (lang === "en" ? <>Your Old Website Is Costing You Customers. <span className="sl-highlight italic text-[hsl(var(--accent-purple))]">Get a Facelift in 48 Hours.</span></> : <>您的舊網站正在讓您流失客戶。<span className="sl-highlight italic text-[hsl(var(--accent-purple))]">48 小時幫您改頭換面。</span></>)}
+                : (lang === "en" ? <>Your Old Website Is Costing You Customers. <span className="sl-highlight italic text-[hsl(var(--accent-purple))]">Get a Facelift in 24 Hours.</span></> : <>您的舊網站正在讓您流失客戶。<span className="sl-highlight italic text-[hsl(var(--accent-purple))]">24 小時幫您改頭換面。</span></>)}
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-foreground/80 md:text-xl">
               {variant === "start"
                 ? (lang === "en"
-                  ? "If your website isn't bringing in new customers every week, it's not doing its job. We rebuild what you already have — 2 complete, live versions ready in 48 hours. You pick the one you love. You only pay then."
-                  : "如果您的網站沒有每週帶來新客戶，那它就沒有發揮作用。我們重建您已有的網站——48小時內準備好2個完整的即時版本。您選擇喜歡的那個。然後才付款。")
+                  ? "If your website isn't bringing in new customers every week, it's not doing its job. We rebuild what you already have — 2 complete, live versions ready within 24 hours. You pick the one you love. You only pay then."
+                  : "如果您的網站沒有每週帶來新客戶，那它就沒有發揮作用。我們重建您已有的網站——24小時內準備好2個完整的即時版本。您選擇喜歡的那個。然後才付款。")
                 : (lang === "en"
                   ? "We rebuild your outdated site into 2 new versions. Love one? Pay. Don't? Walk away free."
                   : "我們把您過時的網站重建成 2 個全新版本。喜歡就付款，不喜歡就免費離開。")}
