@@ -3,6 +3,7 @@
   "name": "swiftlift",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
+  "previews": {},
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
