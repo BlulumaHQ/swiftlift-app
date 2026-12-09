@@ -1042,6 +1042,46 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
             </p>
           </div>
 
+          {/* Quick Fix — fix an existing site on any platform */}
+          <div className="mt-10 rounded-[28px] border border-border bg-[hsl(var(--highlight)/0.18)] px-6 py-10 md:px-10 md:py-12">
+            <p className="text-center font-display text-xs font-extrabold italic tracking-[0.08em] text-muted-foreground">{lang === "en" ? "NOT READY FOR A NEW SITE?" : "還不想換新網站？"}</p>
+            <h3 className="mt-2 text-center font-display text-[1.9rem] font-black md:text-[2.2rem]">
+              {lang === "en" ? <>Website Quick Fix — <span className="italic text-[hsl(var(--accent-purple))]">$99 USD</span></> : <>網站快修 Quick Fix — <span className="italic text-[hsl(var(--accent-purple))]">$99 USD</span></>}
+            </h3>
+            <p className="mx-auto mt-3 max-w-2xl text-center text-base leading-relaxed text-foreground/75">
+              {lang === "en"
+                ? "Keep your current website — we just fix what's broken. WordPress, Wix, Squarespace, Shopify, GoDaddy or custom code: if you can give us access, we can fix it."
+                : "保留您現在的網站，我們只修壞掉的地方。WordPress、Wix、Squarespace、Shopify、GoDaddy 或自訂程式都可以——只要能給我們權限就能修。"}
+            </p>
+            <ul className="mx-auto mt-7 grid max-w-3xl grid-cols-1 gap-x-8 gap-y-2.5 md:grid-cols-2">
+              {(lang === "en"
+                ? ["Broken links and buttons", "Phone, email and map buttons that don't work", "Contact form that doesn't send", "Leftover template or placeholder text", "Outdated hours, prices or photos", "Layout glitches on phones", "\u201cNot secure\u201d browser warning"]
+                : ["壞掉的連結和按鈕", "按了沒反應的電話、email、地圖按鈕", "送不出去的聯絡表單", "留在網站上的範本假文字", "過期的營業時間、價格、照片", "手機版跑版", "瀏覽器顯示「不安全」警告"]
+              ).map((b, bi) => (
+                <li key={bi} className="flex items-start gap-2 text-[0.95rem] text-foreground/80">{check("hsl(var(--accent-purple))")}{b}</li>
+              ))}
+            </ul>
+            <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-foreground/75">
+              {lang === "en"
+                ? "Up to 5 small fixes · done within 48 hours of getting access · we confirm the list before you pay."
+                : "最多 5 項小修 · 拿到權限後 48 小時內完成 · 先確認修改清單才付款。"}
+            </p>
+            <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-muted-foreground">
+              {lang === "en"
+                ? "Not included: redesigns, new pages, new features, plugin or theme licence fees."
+                : "不包含：重新設計、新頁面、新功能、外掛或佈景主題授權費。"}
+            </p>
+            <div className="mt-7 flex justify-center">
+              <a
+                href="mailto:support@swiftlift.app?subject=Quick%20Fix%20request&body=My%20website%20URL%3A%20%0AWhat%27s%20broken%3A%20"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl border-2 border-foreground bg-white px-7 py-3 font-display text-base font-extrabold hover:bg-foreground hover:text-white"
+              >
+                {lang === "en" ? "Request a Quick Fix" : "申請網站快修"}
+                <ArrowRight size={18} strokeWidth={2.6} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
           <PriceBuilder lang={lang} onCta={scrollToForm} />
         </div>
       </section>
