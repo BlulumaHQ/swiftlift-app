@@ -8,7 +8,8 @@ import { externalSupabase as supabase } from "@/lib/externalSupabase";
 import { JOURNEY_FN } from "@/lib/journey";
 
 // Public, project-keyed gate for preview links in client emails (/preview?p=<project>&v=A|B).
-// Open → redirect to the live preview. Closed → "reopen" button (48h, Sony is notified) or a short message to us.
+// Open → full-screen viewer: "Concept style only" top bar, 2-day countdown, A/B switch and "Choose This One".
+// Closed → "reopen" button (48h, Sony is notified) or a short message to us.
 
 type Gate = {
   open: boolean;
@@ -18,6 +19,9 @@ type Gate = {
   imgA?: string | null;
   imgB?: string | null;
   expiresAt?: string | null;
+  selected?: "A" | "B" | null;
+  paid?: boolean;
+  reviewUrl?: string;
   url?: string;
   urlA?: string;
   urlB?: string;
@@ -44,6 +48,101 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   }
   return data as T;
 }
+
+function useCountdown(expiresAt?: string | null) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!expiresAt) return null;
+  const ms = new Date(expiresAt).getTime() - now;
+  if (ms <= 0) return "Closing now";
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(sec)}s` : `${pad(h)}h ${pad(m)}m ${pad(sec)}s`;
+}
+
+const Viewer = ({ gate, projectId, initial }: { gate: Gate; projectId: string; initial: "A" | "B" }) => {
+  const [v, setV] = useState<"A" | "B">(gate.hasB ? initial : "A");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const left = useCountdown(gate.paid ? null : gate.expiresAt);
+  const src = (v === "B" ? gate.urlB : gate.urlA) || gate.url || "";
+
+  useEffect(() => {
+    document.title = `${gate.business ? `${gate.business} — ` : ""}homepage concept${gate.hasB ? ` ${v}` : ""}`;
+  }, [gate.business, gate.hasB, v]);
+
+  const choose = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await call<{ reviewUrl: string }>({ action: "preview_choose", projectId, v });
+      window.location.href = r.reviewUrl || `/review?p=${encodeURIComponent(projectId)}`;
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col bg-neutral-900">
+      <div className="z-10 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-neutral-900 px-3 py-2 text-white shadow-lg md:flex-nowrap md:px-5 md:py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-neutral-900">Concept style only</span>
+          <span className="hidden truncate text-sm text-white/75 lg:inline">Homepage concept. After you choose, we build every page and refine it with you.</span>
+        </div>
+        {left && (
+          <div className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-xs md:ml-4 md:text-sm">
+            <span className="text-white/60">Closes in</span>
+            <span className="font-mono font-semibold tabular-nums">{left}</span>
+          </div>
+        )}
+        <div className={`flex w-full items-center gap-2 md:w-auto ${left ? "md:ml-4" : "md:ml-auto"}`}>
+          {gate.hasB && (
+            <div className="flex shrink-0 rounded-lg bg-white/10 p-0.5" role="tablist" aria-label="Choose a version">
+              {(["A", "B"] as const).map((x) => (
+                <button
+                  key={x}
+                  role="tab"
+                  aria-selected={v === x}
+                  onClick={() => setV(x)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-semibold transition ${v === x ? "bg-white text-neutral-900" : "text-white/80 hover:text-white"}`}
+                >
+                  Version {x}
+                </button>
+              ))}
+            </div>
+          )}
+          <a href={src} target="_blank" rel="noopener" title="Open full page" className="hidden shrink-0 rounded-lg p-2 text-white/70 hover:text-white md:inline-flex">
+            <ExternalLink size={16} />
+          </a>
+          {gate.paid ? (
+            <a href={gate.reviewUrl} className="ml-auto whitespace-nowrap rounded-lg bg-white px-4 py-2 text-sm font-bold text-neutral-900 md:ml-0">
+              Back to my project
+            </a>
+          ) : (
+            <button
+              onClick={choose}
+              disabled={busy}
+              className="ml-auto inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-white px-4 py-2 text-sm font-bold text-neutral-900 shadow disabled:opacity-60 md:ml-0"
+            >
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+              {gate.hasB ? `Choose This One (${v})` : "Choose This One"}
+            </button>
+          )}
+        </div>
+        {err && <p className="w-full text-xs text-red-300">{err}</p>}
+      </div>
+      <iframe key={src} src={src} title={`Homepage concept ${v}`} className="w-full flex-1 border-0 bg-white" />
+    </div>
+  );
+};
 
 const PreviewContent = () => {
   const [params] = useSearchParams();
@@ -75,10 +174,7 @@ const PreviewContent = () => {
       return;
     }
     call<Gate>({ action: "preview_gate", projectId, v })
-      .then((g) => {
-        if (g.open && g.url) window.location.replace(g.url);
-        else setGate(g);
-      })
+      .then((g) => setGate(g))
       .catch((e) => setLoadError(e.message));
   }, [projectId, v]);
 
@@ -87,8 +183,9 @@ const PreviewContent = () => {
     setError("");
     try {
       const g = await call<Gate>({ action: "preview_reopen", projectId, v });
-      if (g.url) window.location.replace(g.url);
-      else throw new Error("Something went wrong. Please try again.");
+      if (!g.open) throw new Error("Something went wrong. Please try again.");
+      setGate(g);
+      setBusy("");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy("");
@@ -119,6 +216,8 @@ const PreviewContent = () => {
       </div>
     );
   }
+
+  if (gate.open) return <Viewer gate={gate} projectId={projectId} initial={v} />;
 
   const plural = gate.hasB;
   const thumb = (v === "B" && gate.imgB) || gate.imgA || gate.imgB;
@@ -225,6 +324,7 @@ const PreviewContent = () => {
   );
 };
 
+// The viewer is full screen (position: fixed), so it covers the site header/footer when a preview is open.
 const Preview = () => (
   <LanguageProvider>
     <div className="min-h-screen bg-background">

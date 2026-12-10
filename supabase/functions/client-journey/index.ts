@@ -7,7 +7,9 @@
 //   report_upload_url       → admin, signed upload URL for the preview report PDF
 //   send template "checkin" (B4) → admin, previews reopen 7 days for a client who went quiet
 //   mark_replied            → admin, client replied but hasn't decided → previews stay open 7 days
-//   preview_gate / preview_reopen / preview_message → public /preview page (open → redirect, closed → reopen or message us)
+//   preview_gate / preview_reopen / preview_message → public /preview page (open → viewer with top bar, closed → reopen or message us)
+//   preview_choose          → public: SwiftLift "Choose This One" on the preview viewer → records A/B, opens the revision page
+// New leads (Meta, SwiftSite form) also start auto-preview, which builds the homepage concept(s) and emails them by itself.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import {
   ADMIN_TO,
@@ -36,6 +38,7 @@ const cors = {
 };
 const N8N_LEAD_WEBHOOK = "https://n8n-production-69d1bdd4.up.railway.app/webhook/lead?brand=SwiftLift";
 const N8N_LEAD_WEBHOOK_SS = "https://n8n-production-69d1bdd4.up.railway.app/webhook/lead?brand=SwiftSite";
+const AUTO_PREVIEW = `${Deno.env.get("SUPABASE_URL")}/functions/v1/auto-preview`;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -130,6 +133,24 @@ async function notifyAdmin(title: string, rows: Record<string, unknown>, actions
     await sendEmail(ADMIN_TO, title, adminHtml(title, rows, actions));
   } catch (e) {
     console.error("[client-journey] admin notify failed", e);
+  }
+}
+
+// Start the automatic homepage preview(s) for a new lead. Never blocks or breaks the lead itself.
+async function startAutoPreview(body: Record<string, unknown>): Promise<string> {
+  try {
+    const secret = await config("ingest_secret");
+    const r = await fetch(AUTO_PREVIEW, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "start", secret, ...body }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const out = await r.json().catch(() => ({}));
+    return r.ok ? "Building the homepage concept(s) now — they email automatically after the quality check (about 15–20 min)." : `Auto preview didn't start (${out.error || r.status}) — build by hand`;
+  } catch (e) {
+    console.error("[client-journey] auto preview start failed", e);
+    return "Auto preview didn't start — build by hand";
   }
 }
 
@@ -321,6 +342,7 @@ async function actionIngestLead(b: Record<string, any>) {
   if (error) throw error;
 
   await sendAndLog("confirm", email, { name: b.name, business: b.business, website: b.website }, { leadId: lead.id });
+  const auto = await startAutoPreview({ brand: "swiftlift", leadId: lead.id, email, name: b.name, business: b.business, website: b.website, source });
   await notifyAdmin(`New SwiftLift lead (${source === "meta_lead_ads" ? "Meta ad" : source}): ${b.business || b.name || email}`, {
     Name: b.name,
     Business: b.business,
@@ -328,7 +350,7 @@ async function actionIngestLead(b: Record<string, any>) {
     Website: b.website,
     Phone: b.phone,
     Source: source,
-    "Next step": "Build 2 previews, then send them from swiftlift.app/admin/send",
+    "Next step": auto,
   });
   try {
     await fetch(N8N_LEAD_WEBHOOK, {
@@ -351,11 +373,11 @@ async function actionIngestLead(b: Record<string, any>) {
 }
 
 // ---------------- preview access rules ----------------
-// No reply: open 72h (reminder at 24h, final reminder 6h before closing, closed email at 72h).
+// No reply: open 48h (reminder at 24h, final reminder 6h before closing, closed email at 72h).
 // Client replied but hasn't decided: open 7 days from the reply, no automatic client emails; Sony gets a heads-up 24h before.
 // Client reopened a closed preview: open 48h, Sony is told right away. Paid / in revisions: always open.
 // Sony sent a B4 check-in: open 7 days, no automatic client emails; Sony gets a heads-up 24h before.
-const NO_REPLY_HOURS = 72;
+const NO_REPLY_HOURS = 48; // previews close 2 days after they are sent
 const REPLIED_HOURS = 7 * 24;
 const REOPEN_HOURS = 48;
 const CHECKIN_HOURS = 7 * 24;
@@ -502,6 +524,9 @@ const gateInfo = (p: Record<string, any>, b: Record<string, any>) => ({
   url: previewOpen(p) ? pickUrl(p, b.v) : undefined,
   urlA: previewOpen(p) ? p.preview_a_url : undefined,
   urlB: previewOpen(p) ? p.preview_b_url : undefined,
+  selected: p.selected_preview || null,
+  paid: !!p.paid_at,
+  reviewUrl: reviewUrl(p.id, brandSite(brandOf(p.brand), b._origin)),
 });
 
 async function actionPreviewGate(b: Record<string, any>) {
@@ -560,6 +585,24 @@ async function actionPreviewMessage(b: Record<string, any>) {
     [{ label: "Reply in Gmail", href: followUpLink(p, `Re: your website previews for ${biz}`, `Hi ${hiName(p)},\n\nThanks for getting back to me!\n\n\n\nSony`) }],
   );
   return { ok: true, ...gateInfo(p, b) };
+}
+
+// SwiftLift "Choose This One" on the preview viewer: remember the pick, keep previews open while they write changes.
+async function actionPreviewChoose(b: Record<string, any>) {
+  let p = await gateProject(b);
+  const v = b.v === "B" && p.preview_b_url ? "B" : "A";
+  if (!p.paid_at && !p.approved_at) {
+    p = (await db.from("projects").update({ selected_preview: v, chosen_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", p.id).select("*").single()).data ?? p;
+    if (PREVIEW_STATES.includes(p.status)) p = await markReplied(p, "chose");
+    await notifyAdmin(`👆 ${p.business_name || p.client_email} chose Version ${v}`, {
+      Client: p.client_name,
+      Email: p.client_email,
+      Chose: `Version ${v}`,
+      Next: "They're on the revision page now. Previews stay open 7 days.",
+      [`Version ${v}`]: v === "B" ? p.preview_b_url : p.preview_a_url,
+    });
+  }
+  return { ok: true, reviewUrl: reviewUrl(p.id, brandSite(brandOf(p.brand), b._origin)) };
 }
 
 async function actionGoLiveGet(b: Record<string, any>) {
@@ -924,13 +967,14 @@ async function actionSwiftSiteLead(b: Record<string, any>) {
   if (error) throw error;
 
   // Keep the lead (and the project's brand) so the admin page shows it as SwiftSite.
-  await db.from("projects").insert({ lead_id: lead.id, client_email: email, source_url: website, brand: "swiftsite", status: "new", source_app: "swiftsite_form", project_type: "redesign" });
+  const { data: proj } = await db.from("projects").insert({ lead_id: lead.id, client_email: email, source_url: website, brand: "swiftsite", status: "new", source_app: "swiftsite_form", project_type: "redesign" }).select("id").single();
 
   await sendAndLog("confirm", email, { brand: "swiftsite", website }, { leadId: lead.id });
+  const auto = await startAutoPreview({ brand: "swiftsite", leadId: lead.id, projectId: proj?.id, email, website, source: "swiftsite_form" });
   await notifyAdmin(`New SwiftSite lead: ${website}`, {
     Email: email,
     Website: website,
-    "Next step": "Build the preview, then send it from swiftlift.app/admin/send (SwiftSite)",
+    "Next step": auto,
   });
   try {
     await fetch(N8N_LEAD_WEBHOOK_SS, {
@@ -996,6 +1040,8 @@ Deno.serve(async (req) => {
         return json(await actionPreviewReopen(b));
       case "preview_message":
         return json(await actionPreviewMessage(b));
+      case "preview_choose":
+        return json(await actionPreviewChoose(b));
       case "report_upload_url":
         await requireSecret("admin_send_key", b.key);
         return json(await actionReportUploadUrl(b));

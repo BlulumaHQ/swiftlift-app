@@ -319,6 +319,35 @@ serve(async (req) => {
 
     console.log(`[SEND-INTAKE-CONFIRMATION] Both emails sent (type=${resolvedType}) for: ${finalEmail}`);
 
+    // Preview requests: start the automatic homepage concepts (they email themselves after the quality check).
+    if (resolvedType === "preview" && finalWebsite) {
+      try {
+        const url = Deno.env.get("SUPABASE_URL")!;
+        const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        const h = { apikey: svc, Authorization: `Bearer ${svc}` };
+        const cfg = await fetch(`${url}/rest/v1/app_config?key=eq.ingest_secret&select=value`, { headers: h }).then((r) => r.json());
+        const lead = await fetch(`${url}/rest/v1/leads?email=ilike.${encodeURIComponent(finalEmail)}&select=id&order=created_at.desc&limit=1`, { headers: h }).then((r) => r.json());
+        await fetch(`${url}/functions/v1/auto-preview`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "start",
+            secret: cfg?.[0]?.value,
+            brand: "swiftlift",
+            leadId: lead?.[0]?.id,
+            email: finalEmail,
+            name: finalName,
+            business: finalBusiness,
+            website: finalWebsite,
+            source: "landing_page",
+          }),
+          signal: AbortSignal.timeout(20000),
+        });
+      } catch (err) {
+        console.error("[SEND-INTAKE-CONFIRMATION] auto preview start failed:", err);
+      }
+    }
+
     return new Response(
       JSON.stringify({ success: true }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }

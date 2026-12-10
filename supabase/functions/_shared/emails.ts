@@ -301,17 +301,17 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
   switch (key) {
     case "confirm":
       return {
-        subject: "Your 2 website previews are on the way – SwiftLift",
+        subject: "Your 2 homepage concepts are on the way – SwiftLift",
         html: layout(
           "We got your request",
           p(hi) + personal(d) +
             p(`Thank you for sending us ${d.website ? `<b>${esc(d.website)}</b>` : "your website"}. We're excited to work on ${biz}.`) +
-            p(`Our team is now going through <b>every page</b> of your current site and building <b>2 different redesigns</b>, using the content, prices and photos you already have — so both versions feel like your business from day one.`) +
+            p(`We're reading your current site right now and designing <b>2 different homepage concepts</b>, using the content and photos you already have — so both feel like your business from day one.`) +
             h2("What happens next") +
             ul([
-              `Within <b>24–48 hours</b>, you'll receive links to both live previews, plus a short report explaining what we designed and why.`,
-              `Open them on your phone and computer, pick your favorite, and tell us anything you'd like changed.`,
-              `You only pay once you're happy with it. Don't love either? You owe nothing.`,
+              `In about <b>20 minutes</b>, you'll get a second email with links to both homepage concepts.`,
+              `They're <b>concept styles only</b>: two directions for your new look. Pick the one you like and tell us what to change.`,
+              `Our lead designer then builds out every page and refines everything with you. You only pay once you're happy. Don't love either? You owe nothing.`,
             ]) +
             p(`Have a new logo or specific photos you'd like us to use? Simply reply to this email and attach them.`) +
             p(`Talk soon,`),
@@ -320,18 +320,18 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
 
     case "previews_ready":
       return {
-        subject: `Your 2 website previews for ${d.business || "your business"} are ready`,
+        subject: `Your 2 homepage concepts for ${d.business || "your business"} are ready`,
         html: layout(
-          "Your previews are ready",
+          "Your homepage concepts are ready",
           p(hi) + personal(d) +
-            p(`Thank you for your patience — your two new website designs for ${biz} are ready. Both are fully live, so you can click through every page, button and photo just like a real site:`) +
+            p(`Here are two homepage concepts for ${biz}. They're <b>concept styles only</b>, made to show you two different directions for your new website:`) +
             previewCards(d) +
-            p(`Please take a look on <b>both your phone and your computer</b>.`) +
+            p(`Please take a look on <b>both your phone and your computer</b>. When one feels right, tap <b>Choose This One</b> at the top of the page.`) +
             (d.reportUrl
               ? p(`We've also attached a short <b>Website Preview Report</b> (PDF). It walks you through what each version does for your customers and why we designed it that way.`)
               : "") +
             h2("Pick your favorite and tell us what to change") +
-            p(`When you're ready, click the button below. You'll choose Version A or B, and you can tell us — page by page — anything you'd like adjusted. You can even mix and match, for example <i>"the colors of A with the layout of B"</i>, a different font, or new photos. Screenshots are welcome.`) +
+            p(`After you choose, we build out every page of your site in that style. Tell us anything you'd like adjusted. You can even mix and match, for example <i>"the colors of A with the layout of B"</i>, a different font, or new photos. Screenshots are welcome.`) +
             box(`<b>Please take your time.</b> Your plan includes ${PRICE.includedRounds} revision rounds, so review <b>every page</b> on your phone and computer first, then send <b>all</b> your changes together in one go. Small changes sent one at a time each use up a full round.`, "#FFF4E5") +
             btn(review, "Choose my favorite") +
             p(`Both versions include <b>${PRICE.includedRounds} rounds of revisions</b>. There's <b>nothing to pay</b> while we refine it — you only pay once you approve the final design.`) +
@@ -340,7 +340,7 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
               `<b>Version B · Sales Focused — $${PRICE.B}</b>: everything in A, plus a conversion-focused layout, strategic call-to-action placement and trust-building sections designed to turn visitors into customers.`,
             ]) +
             hostingNote(d) +
-            p(`These previews stay online for <b>72 hours</b>. As soon as you reply, or send us your choice or changes, we'll keep them up for you.`) +
+            p(`These concepts stay online for <b>2 days</b>. As soon as you choose one or reply, we'll keep them up for you.`) +
             p(`Any questions at all? Just reply — a real person on our team will get back to you.`),
         ),
       };
@@ -355,7 +355,7 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
             ul([`Version A · Launch Ready: ${link(previewGateUrl(d.projectId, "A", d.linkA || "", S), "Open Version A")}`, `Version B · Sales Focused: ${link(previewGateUrl(d.projectId, "B", d.linkB || "", S), "Open Version B")}`]) +
             p(`If one of them feels close but not quite right, that's completely normal — that's what revisions are for. Tell us what you'd change and we'll adjust it for you, at no cost until you approve.`) +
             btn(review, "Pick my favorite or request changes") +
-            p(`The previews will be taken down in about <b>48 hours</b>. Simply reply if you have any questions.`),
+            p(`The concepts will be taken down in about <b>24 hours</b>. Simply reply if you have any questions.`),
         ),
       };
 
@@ -379,7 +379,7 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
         html: layout(
           "Your previews are closed",
           p(hi) + personal(d) +
-            p(`Your 2 preview sites for ${biz} were available for 72 hours, so we've closed them for now.`) +
+            p(`Your 2 homepage concepts for ${biz} were available for 2 days, so we've closed them for now.`) +
             p(`Changed your mind, or just didn't get to it yet? You can reopen them yourself with one click:`) +
             btn(previewGateUrl(d.projectId, "A", review, S), "Reopen my previews") +
             p(`If neither direction felt right, reply and tell us what you had in mind — a different style, colors, or a site you like — and we'll try a fresh approach. There's still nothing to pay until you're happy.`),
@@ -528,7 +528,8 @@ function renderSwiftSite(key: TemplateKey, d: TemplateData): RenderedEmail {
             p(`Thank you for sending us ${d.website ? `<b>${esc(d.website)}</b>` : "your website"}. We're rebuilding ${biz} into a brand-new design, using your own words, services and photos.`) +
             h2("What happens next") +
             ul([
-              `Within <b>48 hours</b>, you'll get a link to your new website. It's a real, clickable site, checked by our lead designer before it reaches you.`,
+              `In about <b>20 minutes</b>, you'll get a second email with a link to your new homepage concept. It's a <b>concept style only</b>, to show you the new look.`,
+              `Like the direction? After you launch, our lead designer builds every page and fine-tunes it with you.`,
               `Love it? Launch it for a <b>$${P.setup} setup</b> plus Hosting &amp; Care at ${plan}.`,
               `Not for you? You pay nothing.`,
             ]) +
@@ -539,12 +540,12 @@ function renderSwiftSite(key: TemplateKey, d: TemplateData): RenderedEmail {
 
     case "previews_ready":
       return {
-        subject: `Your new website for ${d.business || "your business"} is ready`,
+        subject: `Your new homepage for ${d.business || "your business"} is ready`,
         html: layout(
-          "Your new website is ready",
+          "Your new homepage concept is ready",
           p(hi) + personal(d) +
-            p(`Your brand-new website for ${biz} is ready. It's fully live, so click through every page on both your phone and your computer:`) +
-            btn(gate, "See my new website") +
+            p(`Your new homepage concept for ${biz} is ready. It's a <b>concept style only</b>, so you can see the new look. Take a look on both your phone and your computer:`) +
+            btn(gate, "See my new homepage") +
             p(`Or open it here: ${link(gate)}`) +
             (d.reportUrl ? p(`We've also attached a short report on what we changed and why.`) : "") +
             h2("Love it? Launch it") +
@@ -552,12 +553,12 @@ function renderSwiftSite(key: TemplateKey, d: TemplateData): RenderedEmail {
             btn(review, "Launch my new website") +
             h2("Then we fine-tune it with you") +
             ul([
-              `You get <b>${P.includedRounds} rounds of changes</b> before we go live. Please send all your changes for each round together in one list.`,
+              `We build out every page in this style, then you get <b>${P.includedRounds} rounds of changes</b> before we go live. Please send all your changes for each round together in one list.`,
               `We connect it to your domain. Your domain and email stay yours, and your email keeps working.`,
               `After launch, your plan includes <b>up to 2 small edits every month</b>.`,
             ]) +
             p(`Not quite what you had in mind? You pay nothing. Just reply and tell us what you'd like different.`) +
-            p(`Your new website stays online for <b>72 hours</b>. Just reply if you need more time, and we'll keep it up for you.`),
+            p(`Your concept stays online for <b>2 days</b>. Just reply if you need more time, and we'll keep it up for you.`),
         ),
       };
 
@@ -584,7 +585,7 @@ function renderSwiftSite(key: TemplateKey, d: TemplateData): RenderedEmail {
             p(`Just checking in, in case our last email got buried. Your new website for ${biz} is still live: ${link(gate)}`) +
             p(`Close, but not quite right? That's what your <b>${P.includedRounds} rounds of changes</b> are for, right after you launch.`) +
             btn(review, "Launch my new website") +
-            p(`It will be taken offline in about <b>48 hours</b>. Simply reply if you have any questions.`),
+            p(`It will be taken offline in about <b>24 hours</b>. Simply reply if you have any questions.`),
         ),
       };
 
@@ -594,7 +595,7 @@ function renderSwiftSite(key: TemplateKey, d: TemplateData): RenderedEmail {
         html: layout(
           "Your preview is closed",
           p(hi) + personal(d) +
-            p(`Your new website for ${biz} was online for 72 hours, so we've closed it for now.`) +
+            p(`Your new homepage concept for ${biz} was online for 2 days, so we've closed it for now.`) +
             p(`Changed your mind, or just didn't get to it yet? You can reopen it yourself with one click:`) +
             btn(gate, "Reopen my new website") +
             p(`If the direction wasn't right, reply and tell us what you had in mind and we'll take another look.`),
