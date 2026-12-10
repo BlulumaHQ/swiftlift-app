@@ -206,11 +206,13 @@ const IndustryContent = () => {
             <span className="mx-2">/</span>
             <span className="text-white/70">Website Redesign for {page.label}</span>
           </nav>
-          <span className="inline-block rounded-full border px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] mb-8" style={{ color: accent, borderColor: "hsl(var(--accent-purple) / 0.3)", background: "hsl(var(--accent-purple) / 0.1)" }}>
-            {page.eyebrow}
-          </span>
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-[1.05] tracking-tight text-white mb-7 max-w-4xl">
-            {page.h1}
+          <h1>
+            <span className="inline-block rounded-full border px-5 py-2 font-sans text-xs font-bold uppercase tracking-[0.2em] mb-8" style={{ color: accent, borderColor: "hsl(var(--accent-purple) / 0.3)", background: "hsl(var(--accent-purple) / 0.1)" }}>
+              {page.eyebrow}
+            </span>
+            <span className="block text-4xl sm:text-5xl lg:text-6xl font-black leading-[1.05] tracking-tight text-white mb-7 max-w-4xl">
+              {page.h1}
+            </span>
           </h1>
           <p className="text-lg text-white/75 leading-relaxed max-w-2xl">{page.intro}</p>
           <div className="mt-10 flex flex-wrap items-center gap-4">

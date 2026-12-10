@@ -848,7 +848,7 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
             <h1 className="mt-5 font-display text-[2.15rem] font-black leading-[1.04] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.15rem] xl:text-[3.4rem]">
               {variant === "start"
                 ? (lang === "en" ? <>Your Website Exists. Your Phone Should Be <span className="sl-highlight italic text-[hsl(var(--accent-purple))]">Ringing More.</span></> : <>您的網站已存在。<span className="sl-highlight italic text-[hsl(var(--accent-purple))]">您的電話應該響更多。</span></>)
-                : (lang === "en" ? <>Your Old Website Is Costing You Customers. <span className="sl-highlight italic text-[hsl(var(--accent-purple))]">Get a Facelift in 48 Hours.</span></> : <>您的舊網站正在讓您流失客戶。<span className="sl-highlight italic text-[hsl(var(--accent-purple))]">48 小時幫您改頭換面。</span></>)}
+                : (lang === "en" ? <>Your Old Website Is Costing You Customers. <span className="sl-highlight italic text-[hsl(var(--accent-purple))]">Get a Website Facelift in 48 Hours.</span></> : <>您的舊網站正在讓您流失客戶。<span className="sl-highlight italic text-[hsl(var(--accent-purple))]">48 小時幫您改頭換面。</span></>)}
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-foreground/80 md:text-xl">
               {variant === "start"

@@ -38,7 +38,7 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Dentists",
     title: "Dental Website Redesign — See 2 Versions Free | SwiftLift",
     description:
-      "Dental practice website redesign for US dentists. Get two live redesign previews of your site in 48 hours, pay only when you're happy. From $299.",
+      "Dental website redesign for US dental practices: two live previews of your new site in 48 hours, pay only when you're happy. From $299.",
     eyebrow: "Website redesign for dental practices",
     h1: "A dental website that turns visitors into booked patients",
     intro:
@@ -95,7 +95,7 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Contractors",
     title: "Contractor Website Redesign — 2 Free Previews | SwiftLift",
     description:
-      "Website redesign for contractors, remodelers and builders. Two live previews of your new site in 48 hours — pay only when you're happy. From $299.",
+      "Contractor website redesign for remodelers and builders: two live previews of your new site in 48 hours. Pay only when you're happy. From $299.",
     eyebrow: "Website redesign for contractors & remodelers",
     h1: "A contractor website that wins more estimate requests",
     intro:
@@ -152,7 +152,7 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Restaurants",
     title: "Restaurant Website Redesign — See 2 Versions Free | SwiftLift",
     description:
-      "Restaurant website redesign with your menu, hours and location up front. Two live previews in 48 hours — pay only when you're happy. From $299.",
+      "Restaurant website redesign with your menu, hours and location up front: two live previews in 48 hours. Pay only when you're happy. From $299.",
     eyebrow: "Website redesign for restaurants & food businesses",
     h1: "A restaurant website that gets people through the door",
     intro:
@@ -209,7 +209,7 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Salons & Spas",
     title: "Salon & Spa Website Redesign — 2 Free Previews | SwiftLift",
     description:
-      "Website redesign for hair salons, beauty salons and spas. Two live previews of your new site in 48 hours — pay only when you're happy. From $299.",
+      "Salon website redesign for hair salons, beauty salons and spas: two live previews in 48 hours. Pay only when you're happy. From $299.",
     eyebrow: "Website redesign for salons & spas",
     h1: "A salon website as polished as your work",
     intro:
@@ -266,7 +266,7 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Real Estate",
     title: "Realtor Website Redesign — 2 Free Previews | SwiftLift",
     description:
-      "Website redesign for realtors, real estate teams and property businesses. Two live previews in 48 hours — pay only when you're happy. From $299.",
+      "Real estate website redesign for realtors and teams: two live previews of your new site in 48 hours. Pay only when you're happy. From $299.",
     eyebrow: "Website redesign for realtors & real estate",
     h1: "A real estate website that makes you look like the obvious choice",
     intro:
@@ -323,7 +323,7 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Auto Repair",
     title: "Auto Repair Shop Website Redesign — 2 Free Previews | SwiftLift",
     description:
-      "Website redesign for auto repair shops and mechanics. Two live previews of your new site in 48 hours — pay only when you're happy. From $299.",
+      "Auto repair shop website design for mechanics: two live redesign previews in 48 hours. Pay only when you're happy. From $299.",
     eyebrow: "Website redesign for auto repair shops",
     h1: "An auto repair website that earns trust before the first call",
     intro:
