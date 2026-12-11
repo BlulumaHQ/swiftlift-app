@@ -77,7 +77,7 @@ const FeatureCard = ({ icon: Icon, title, desc, price, footerNote, lang, highlig
     <p className="mt-2 text-sm text-muted-foreground leading-relaxed flex-1">{T(desc, lang)}</p>
     <div className="mt-auto pt-5">
       <span className="font-display text-2xl font-black text-foreground">{price}</span>
-      <p className="mt-3 text-[12px] text-muted-foreground/70 leading-snug">{T(footerNote, lang)}</p>
+      <p className="mt-3 text-sm text-muted-foreground/80 leading-snug">{T(footerNote, lang)}</p>
     </div>
   </div>
 );
@@ -213,7 +213,7 @@ const FeaturesContent = () => {
                         <span className="font-display text-2xl font-black text-foreground">{bundle.price}</span>
                         <span className="text-sm font-semibold" style={{ color: "hsl(267 55% 45%)" }}>{T(bundle.savings, lang)}</span>
                       </div>
-                      <p className="mt-3 text-[12px] text-muted-foreground/70 leading-snug">
+                      <p className="mt-3 text-sm text-muted-foreground/80 leading-snug">
                         {lang === "en"
                           ? "Available as a bundled upgrade for existing SwiftLift clients."
                           : "可作為現有 SwiftLift 客戶的套餐升級選項。"}
@@ -260,7 +260,7 @@ const FeaturesContent = () => {
                     <p className="mt-2 text-sm text-muted-foreground leading-relaxed flex-1">{T(item.desc, lang)}</p>
                     <div className="mt-auto pt-5">
                       <span className="font-display text-2xl font-black text-foreground">{item.price}</span>
-                      <p className="mt-3 text-[12px] text-muted-foreground/70 leading-snug">{T(item.note, lang)}</p>
+                      <p className="mt-3 text-sm text-muted-foreground/80 leading-snug">{T(item.note, lang)}</p>
                     </div>
                   </div>
                 </ScrollReveal>

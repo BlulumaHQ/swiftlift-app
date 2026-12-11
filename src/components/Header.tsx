@@ -50,9 +50,9 @@ const Header = () => {
       className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-[hsl(var(--paper)/0.94)] backdrop-blur-md"
       style={{ boxShadow: scrolled ? '0 1px 12px hsl(0 0% 0% / 0.06)' : 'none' }}
     >
-      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between transition-all duration-500">
-        <Link to="/" className="flex items-center py-[5px]">
-          <img src={swiftsiteLogo} alt="SwiftLift Studio" className="h-[calc(5rem-10px)] max-[359px]:h-12 w-auto" />
+      <div className="max-w-7xl mx-auto px-6 h-[60px] md:h-20 flex items-center justify-between transition-all duration-500">
+        <Link to="/" className="flex items-center">
+          <img src={swiftsiteLogo} alt="SwiftLift Studio" className="h-[44px] md:h-[64px] w-auto" />
         </Link>
 
         <nav className="hidden md:flex items-center gap-8" aria-label="Main navigation">
