@@ -9,8 +9,7 @@ import Footer from "@/components/Footer";
 import Preloader from "@/components/Preloader";
 import Portfolio from "@/components/Portfolio";
 import { ScrollShot } from "@/components/ScrollShot";
-import genesBefore from "@/assets/portfolio-genes-before.webp";
-import genesAfter from "@/assets/portfolio-genes-b.webp";
+import { SwiftLiftHero } from "@/components/SwiftLiftHero";
 import a57Before from "@/assets/portfolio-architect57-before.webp";
 import a57After from "@/assets/portfolio-architect57-b.webp";
 import beforeKchen from "@/assets/before-kchen.webp";
@@ -579,27 +578,6 @@ const ShotTag = ({ after, lang, className = "" }: { after?: boolean; lang: strin
   </span>
 );
 
-/* ── Hero visual: stacked before / after with the 48-hour sticker ── */
-const HeroBeforeAfter = () => {
-  const { lang } = useLanguage();
-  return (
-    <div className="relative mx-auto h-[380px] w-full max-w-[560px] sm:h-[520px]" aria-label={lang === "en" ? "Gene's Sausage Shop website, before and after" : "Gene's Sausage Shop 網站改版前後"} role="img">
-      <figure className="absolute left-0 top-6 m-0 w-[58%] -rotate-[4deg] rounded-2xl bg-white p-2 shadow-[0_12px_30px_-12px_rgba(14,20,36,0.35)]">
-        <img src={genesBefore} alt="" width={720} height={900} className="block h-[270px] w-full rounded-xl object-cover object-top grayscale-[85%] contrast-[0.9] sm:h-[380px]" />
-        <ShotTag lang={lang} className="left-4 top-4" />
-      </figure>
-      <figure className="absolute right-0 top-0 m-0 w-[66%] rotate-2 rounded-[18px] border-2 border-[hsl(var(--accent-purple))] bg-white p-2 shadow-[0_30px_60px_-20px_hsl(var(--accent-purple)/0.45)]">
-        <img src={genesAfter} alt="" width={720} height={900} className="block h-[320px] w-full rounded-xl object-cover object-top sm:h-[470px]" />
-        <ShotTag after lang={lang} className="left-4 top-4" />
-      </figure>
-      <div aria-hidden="true" className="absolute bottom-0 left-[30%] flex h-[88px] w-[88px] -rotate-[10deg] flex-col items-center justify-center rounded-full bg-[hsl(var(--highlight))] font-display italic leading-none text-foreground shadow-[0_10px_24px_-10px_rgba(14,20,36,0.4)] sm:h-28 sm:w-28">
-        <span className="text-[1.9rem] font-black sm:text-[2.4rem]">48</span>
-        <span className="mt-0.5 text-[0.62rem] font-extrabold tracking-[0.06em] sm:text-xs">{lang === "en" ? "HOURS" : "小時"}</span>
-      </div>
-    </div>
-  );
-};
-
 /* ── Before → After section (hover to scroll the full page) ── */
 const CMS_SHOTS = "https://uzdjwpkgldzhnoxjeyrw.supabase.co/storage/v1/object/public/content-images/b237218e-d944-4af0-87b2-09379102e53e/portfolio";
 const BA_CASES = [
@@ -837,49 +815,39 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
 
   return (
     <main className="bg-background">
-      {/* ═══ 1. HERO ═══ */}
-      <section id="contact" className="relative overflow-hidden px-6 pb-16 pt-28 md:pb-20 md:pt-36">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-[1.08fr_1fr] lg:gap-14">
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white py-1.5 pl-1.5 pr-3.5 text-[0.8rem] font-semibold">
-              <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[hsl(var(--highlight))] px-2.5 py-0.5 font-display font-extrabold italic">{lang === "en" ? "48 HRS" : "48 小時"}</span>
-              <span>{lang === "en" ? "Your 2 free previews — in 48 hours" : "48小時內收到您的2個免費預覽"}</span>
+      {/* ═══ 1. HERO (Hero工廠 H07 slider + intake card) ═══ */}
+      <section id="contact" className="relative bg-background pt-[60px] md:pt-20">
+        <SwiftLiftHero variant={variant} />
+        <div id="intake" className="scroll-mt-24 px-6 pb-16 pt-8 md:pb-20 md:pt-10">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-8 lg:grid-cols-[1fr_1.15fr] lg:gap-14">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white py-1.5 pl-1.5 pr-3.5 text-[0.8rem] font-semibold">
+                <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[hsl(var(--highlight))] px-2.5 py-0.5 font-display font-extrabold italic">{lang === "en" ? "48 HRS" : "48 小時"}</span>
+                <span>{lang === "en" ? "Your 2 free previews — in 48 hours" : "48小時內收到您的2個免費預覽"}</span>
+              </div>
+              <p className="mt-4 font-display text-[clamp(1.5rem,3vw,2.1rem)] font-black leading-tight text-foreground">
+                {variant === "start"
+                  ? (lang === "en" ? "We rebuild what you already have. You pick the one you love. You only pay then." : "我們重建您已有的網站。您選擇喜歡的那個，然後才付款。")
+                  : (lang === "en" ? "Paste your website. See your new one before you pay." : "貼上您的網址，付款前先看到新網站。")}
+              </p>
+              <div className="mt-5 flex flex-col gap-3 text-sm text-foreground/75">
+                <div className="flex items-center gap-2.5">
+                  <FounderPhoto size="sm" />
+                  <span>{lang === "en" ? "Built by a designer with 500+ websites and 20 years of experience" : "由打造過500+個網站、擁有20年經驗的設計師親手製作"}</span>
+                </div>
+                <div className="flex items-center gap-2 font-semibold text-foreground">
+                  <Shield size={18} strokeWidth={2.2} className="text-[hsl(var(--accent-purple))]" aria-hidden="true" />
+                  {lang === "en" ? "Preview first. Pay only if you love it." : "先看預覽。喜歡才付款。"}
+                </div>
+              </div>
             </div>
-            <h1 className="mt-5 font-display text-[2.15rem] font-black leading-[1.04] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.15rem] xl:text-[3.4rem]">
-              {variant === "start"
-                ? (lang === "en" ? <>Your Website Exists. Your Phone Should Be <span className="sl-highlight italic text-[hsl(var(--accent-purple))]">Ringing More.</span></> : <>您的網站已存在。<span className="sl-highlight italic text-[hsl(var(--accent-purple))]">您的電話應該響更多。</span></>)
-                : (lang === "en" ? <>Your Old Website Is Costing You Customers. <span className="sl-highlight italic text-[hsl(var(--accent-purple))]">Get a Website Facelift in 48 Hours.</span></> : <>您的舊網站正在讓您流失客戶。<span className="sl-highlight italic text-[hsl(var(--accent-purple))]">48 小時幫您改頭換面。</span></>)}
-            </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-foreground/80 md:text-xl">
-              {variant === "start"
-                ? (lang === "en"
-                  ? "If your website isn't bringing in new customers every week, it's not doing its job. We rebuild what you already have — 2 complete, live versions ready in 48 hours. You pick the one you love. You only pay then."
-                  : "如果您的網站沒有每週帶來新客戶，那它就沒有發揮作用。我們重建您已有的網站——48小時內準備好2個完整的即時版本。您選擇喜歡的那個。然後才付款。")
-                : (lang === "en"
-                  ? "We rebuild your outdated site into 2 new versions. Love one? Pay. Don't? Walk away free."
-                  : "我們把您過時的網站重建成 2 個全新版本。喜歡就付款，不喜歡就免費離開。")}
-            </p>
-
-            <div className="mt-7 max-w-xl rounded-[20px] border border-border bg-white p-4 shadow-[0_18px_40px_-18px_rgba(14,20,36,0.25)] sm:p-5">
+            <div className="min-w-0 rounded-[20px] border border-border bg-white p-4 shadow-[0_18px_40px_-18px_rgba(14,20,36,0.25)] sm:p-5">
               <p className="mb-3 text-sm text-muted-foreground">
                 {lang === "en" ? "See your new website before you pay. Takes 30 seconds." : "付款前先看到新網站。只需30秒。"}
               </p>
               <MultiStepIntake variant="hero" />
             </div>
-
-            <div className="mt-5 flex flex-col gap-3 text-sm text-foreground/75 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7">
-              <div className="flex items-center gap-2.5">
-                <FounderPhoto size="sm" />
-                <span>{lang === "en" ? "Built by a designer with 500+ websites and 20 years of experience" : "由打造過500+個網站、擁有20年經驗的設計師親手製作"}</span>
-              </div>
-              <div className="flex items-center gap-2 font-semibold text-foreground">
-                <Shield size={18} strokeWidth={2.2} className="text-[hsl(var(--accent-purple))]" aria-hidden="true" />
-                {lang === "en" ? "Preview first. Pay only if you love it." : "先看預覽。喜歡才付款。"}
-              </div>
-            </div>
           </div>
-
-          <HeroBeforeAfter />
         </div>
       </section>
 
