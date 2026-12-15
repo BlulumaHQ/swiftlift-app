@@ -54,8 +54,8 @@ function useCanvas(ref: React.RefObject<HTMLCanvasElement | null>, mode: Canvas,
     const leave = () => { mouse.tx = -9999; mouse.ty = -9999; };
     resize();
     window.addEventListener("resize", resize);
-    cv.parentElement?.addEventListener("pointermove", move);
-    cv.parentElement?.addEventListener("pointerleave", leave);
+    cv.closest<HTMLElement>("section")?.addEventListener("pointermove", move);
+    cv.closest<HTMLElement>("section")?.addEventListener("pointerleave", leave);
     const still = reduceMotion();
     const draw = () => {
       t += still ? 0 : 0.006;
@@ -97,8 +97,8 @@ function useCanvas(ref: React.RefObject<HTMLCanvasElement | null>, mode: Canvas,
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      cv.parentElement?.removeEventListener("pointermove", move);
-      cv.parentElement?.removeEventListener("pointerleave", leave);
+      cv.closest<HTMLElement>("section")?.removeEventListener("pointermove", move);
+      cv.closest<HTMLElement>("section")?.removeEventListener("pointerleave", leave);
     };
   }, [ref, mode, color, active]);
 }
