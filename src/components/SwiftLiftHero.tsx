@@ -14,9 +14,9 @@ import phoenixB from "@/assets/portfolio-phoenix-remodel-b.webp";
 import presoteaB from "@/assets/portfolio-presotea-b.webp";
 import studio21B from "@/assets/portfolio-studio21-b.webp";
 
-// Fixed header is 60px (mobile) / 80px (md+).
+// Space above the hero (fixed header + offset): 60px on phones, 88px from lg (measured).
 export const SL_HERO_H =
-  "h-[max(480px,min(560px,calc(100svh-180px)))] md:h-[min(70svh,640px)] lg:h-[max(500px,min(80svh,750px,calc(100svh-190px)))]";
+  "h-[max(440px,min(560px,calc(100svh-180px)))] md:h-[min(70svh,640px)] lg:h-[max(460px,min(80svh,750px,calc(100svh-152px)))]";
 
 const scrollTo = (id: string) => (e: React.MouseEvent) => {
   const el = document.getElementById(id);
@@ -32,15 +32,15 @@ function Copy({ eyebrow, title, body, primary, secondary, main = false, narrow =
 }) {
   const H = main ? "h1" : "h2";
   return (
-    <div className="mx-auto flex h-full max-w-6xl flex-col justify-center gap-4 px-6 pb-14 md:gap-5 md:pb-12">
+    <div className="mx-auto flex h-full max-w-6xl flex-col justify-center gap-3 px-6 pb-16 md:gap-5 md:pb-12">
       <p data-hero-in className="sl-eyebrow text-sm !text-[hsl(var(--highlight))]">{eyebrow}</p>
       <H
         data-hero-title
-        className={`${narrow ? "max-w-[560px] text-[clamp(2rem,4.4vw,3.3rem)]" : "max-w-[720px] text-[clamp(2rem,5.2vw,3.6rem)]"} font-display font-black leading-[1.04] tracking-[-0.02em] text-white`}
+        className={`${narrow ? "max-w-[560px] text-[clamp(1.75rem,4.4vw,3.3rem)]" : "max-w-[720px] text-[clamp(1.75rem,5.2vw,3.6rem)]"} font-display font-black leading-[1.04] tracking-[-0.02em] text-white`}
       >
         {title}
       </H>
-      <p data-hero-in className="max-w-[520px] text-base leading-relaxed text-white/85 md:text-lg">{body}</p>
+      <p data-hero-in className={`max-w-[520px] text-base leading-relaxed text-white/85 md:text-lg ${main ? "[@media(max-width:767px)_and_(max-height:700px)]:hidden" : ""}`}>{body}</p>
       <div data-hero-in className="flex flex-wrap gap-3">
         <a href={primary.href} onClick={primary.scroll ? scrollTo(primary.scroll) : undefined} className="sl-cta inline-flex min-h-12 items-center rounded-xl px-6 py-3 font-display font-extrabold">
           {primary.label}

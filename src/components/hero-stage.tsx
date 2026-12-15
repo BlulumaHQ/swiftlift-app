@@ -28,6 +28,7 @@ type Props = {
   accent?: string;
   aside?: ReactNode; // optional fixed layer (e.g. a form) shown over every slide on desktop
   intervalMs?: number;
+  track?: string; // progress-bar track colour (use a dark rgba on light designed slides)
 };
 
 const reduceMotion = () =>
@@ -54,8 +55,10 @@ function useCanvas(ref: React.RefObject<HTMLCanvasElement | null>, mode: Canvas,
     const leave = () => { mouse.tx = -9999; mouse.ty = -9999; };
     resize();
     window.addEventListener("resize", resize);
-    cv.closest<HTMLElement>("section")?.addEventListener("pointermove", move);
-    cv.closest<HTMLElement>("section")?.addEventListener("pointerleave", leave);
+    // listen on the whole hero: the text layer sits above the canvas and would swallow the events
+    const host: HTMLElement | null = cv.closest("section") ?? cv.parentElement;
+    host?.addEventListener("pointermove", move);
+    host?.addEventListener("pointerleave", leave);
     const still = reduceMotion();
     const draw = () => {
       t += still ? 0 : 0.006;
@@ -74,7 +77,8 @@ function useCanvas(ref: React.RefObject<HTMLCanvasElement | null>, mode: Canvas,
             let y = y0 + Math.sin(x * 0.006 + t * 3 + i * 0.35) * 14 + Math.sin(x * 0.013 - t * 2 + i) * 6;
             const dx = x - mouse.x, dy = y - mouse.y, d = Math.hypot(dx, dy);
             if (d < 220) y += (dy / (d || 1)) * (220 - d) * 0.35;
-            x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
           }
           ctx.stroke();
         }
@@ -97,8 +101,8 @@ function useCanvas(ref: React.RefObject<HTMLCanvasElement | null>, mode: Canvas,
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      cv.closest<HTMLElement>("section")?.removeEventListener("pointermove", move);
-      cv.closest<HTMLElement>("section")?.removeEventListener("pointerleave", leave);
+      host?.removeEventListener("pointermove", move);
+      host?.removeEventListener("pointerleave", leave);
     };
   }, [ref, mode, color, active]);
 }
@@ -149,7 +153,7 @@ function PhotoLayer({ slide, strips, dir }: { slide: HeroSlide; strips: number; 
 
 export function HeroStage({
   slides, className = "", overlay = "rgba(0,0,0,.5)", designedBg = "#111", canvasColor = "#fff",
-  accent = "#fff", aside, intervalMs = 7000,
+  accent = "#fff", aside, intervalMs = 7000, track = "rgba(255,255,255,.35)",
 }: Props) {
   const [cur, setCur] = useState(0);
   const root = useRef<HTMLElement>(null);
@@ -168,6 +172,7 @@ export function HeroStage({
     const el = layers.current[cur], tx = texts.current[cur];
     if (!el || !tx) return;
     const s = slides[cur];
+    if (!s) return;
     const still = reduceMotion();
     const ctx = gsap.context(() => {
       layers.current.forEach((l, i) => l && gsap.set(l, { zIndex: i === cur ? 2 : 1 }));
@@ -199,7 +204,7 @@ export function HeroStage({
       const rest = tx.querySelectorAll("[data-hero-in]");
       if (title) {
         const type = s.textFx === "chars" ? "chars,words" : s.textFx === "lines" ? "lines" : "words";
-        const split = SplitText.create(title, { type, mask: s.textFx === "lines" ? "lines" : undefined });
+        const split = SplitText.create(title, s.textFx === "lines" ? { type, mask: "lines" } : { type });
         const parts = s.textFx === "chars" ? split.chars : s.textFx === "lines" ? split.lines : split.words;
         const from =
           s.textFx === "chars" ? { yPercent: 110, rotate: 6, autoAlpha: 0 }
@@ -259,7 +264,7 @@ export function HeroStage({
       <div className="absolute inset-x-0 bottom-4 z-30 mx-auto flex max-w-[1240px] items-center gap-2 px-5 md:px-10">
         {slides.map((_, i) => (
           <button key={i} type="button" aria-label={`Slide ${i + 1}`} aria-current={i === cur} onClick={() => go(i)} className="flex h-11 w-11 items-center">
-            <span className="relative block h-[3px] w-full overflow-hidden" style={{ background: "rgba(255,255,255,.35)" }}>
+            <span className="relative block h-[3px] w-full overflow-hidden" style={{ background: track }}>
               {i === cur && <span ref={bar} className="absolute inset-0 origin-left" style={{ background: accent }} />}
             </span>
           </button>
