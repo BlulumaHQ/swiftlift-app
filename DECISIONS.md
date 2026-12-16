@@ -1,0 +1,25 @@
+# DECISIONS — swiftlift-app
+
+新的放最上面。格式：`- YYYY-MM-DD：決定內容（為什麼）`。資料來源：roadmap.md、AGENTS.md 與 git commit 訊息。
+
+- 2026-12-14：首頁 hero 改用 Hero工廠 H07 重做，依裝置調整大小。
+- 2026-12-11：header logo 桌面 64px / 手機 44px，12px 說明文字提高到 14px。
+- 2026-12-10：SEO：首頁與 6 個產業頁用關鍵字開頭的 meta，首頁 H1 改為「Website Facelift」。
+- 2026-12-10：加入 IndexNow key 檔與 `npm run indexnow` 部署後通知腳本。
+- 2026-12-10：自動預覽：lead → 首頁概念 → QC → 自動 email；預覽檢視器只顯示「Concept style」列、2 天倒數、Choose This One。
+- 2026-12-09：新增 $99 Website Quick Fix（修任何平台上的既有網站）。
+- 2026-12-06：首頁價格區加 Build Your Price 配置器，一次性總額與每年 Care Plan 分開顯示。
+- 2026-11-27：SwiftSite 設定費 $99 → $199（新的 Stripe price）。
+- 2026-11-27：預覽申請 lead 加 Google Ads 轉換與 ChatGPT Ads pixel。
+- 2026-11-26：管理端新增 Pushover 手機推播。
+- 2026-11-25：Worker 把 www 轉址到裸網域；Cloudflare Worker 設定加入，SPA fallback 移到 `netlify.toml`（不放 `public/_redirects`，因為 Cloudflare Workers 判成無限迴圈）。
+- 2026-11-23：預覽存取規則：72 小時未回覆、回覆後 7 天、重開 48 小時、付款後開到上線。
+- 2026-11-23：客戶流程加入 SwiftSite 品牌：預覽時付款結帳、上線後 2 輪修改。
+- 2026-11-19：Terms & Privacy 改寫為符合現行政策，移除「Operated by Bluluma Design」。
+- 2026-11-19：夥伴方案：Build Partner（30% 折扣）與 White-label System（$2,500 + $99/月）；託管不對 Build Partners 打折。
+- 2026-11-19：新增 `llms.txt`，所有頁面 title / meta 以 facelift 為主。
+- 2026-11-19：品牌更新：Before→After 視覺語言、paper / ink / violet / highlighter 色票、Archivo 標題。
+
+## 早期（日期不明）
+- 首頁與 /portfolio 的作品展示改用只讀的 CMS 目錄，保留其他區塊與共用素材（roadmap.md，已完成，沒有日期）。
+- 不改寫已推送的 git 歷史（AGENTS.md，沒有日期）。
