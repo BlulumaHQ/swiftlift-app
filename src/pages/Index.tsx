@@ -32,6 +32,7 @@ function generateClientId(): string {
 
 import { SEO_ROUTES } from "@/lib/seoRoutes";
 import { HOME_FAQS } from "@/lib/faqContent";
+import { INDUSTRY_PAGES } from "@/lib/industryContent";
 
 const PRELOADER_KEY = "swiftlift_visited";
 
@@ -1169,6 +1170,15 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
             <Link to="/faq" className="inline-flex min-h-11 items-center text-sm font-bold text-[hsl(var(--accent-purple))] hover:underline">
               {lang === "en" ? "View Full FAQ →" : "查看完整FAQ →"}
             </Link>
+            <p className="mt-4 text-sm text-foreground/60">
+              {lang === "en" ? "Website redesign for " : "產業網站改版："}
+              {INDUSTRY_PAGES.map((p, i) => (
+                <span key={p.slug}>
+                  <Link to={`/website-redesign/${p.slug}`} className="underline hover:text-foreground">{lang === "en" ? p.label.toLowerCase() : p.label}</Link>
+                  {i < INDUSTRY_PAGES.length - 2 ? ", " : i === INDUSTRY_PAGES.length - 2 ? (lang === "en" ? " and " : "、") : lang === "en" ? "." : ""}
+                </span>
+              ))}
+            </p>
           </div>
         </div>
       </section>

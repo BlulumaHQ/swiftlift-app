@@ -361,7 +361,8 @@ const IndustryContent = () => {
             ))}
           </div>
           <p className="mt-8 text-sm text-muted-foreground">
-            More answers on our <Link to="/faq" className="underline hover:text-foreground">FAQ page</Link>.
+            More answers on our <Link to="/faq" className="underline hover:text-foreground">FAQ page</Link>, or see{" "}
+            <Link to="/features" className="underline hover:text-foreground">what a website facelift includes</Link>.
           </p>
         </div>
       </section>
