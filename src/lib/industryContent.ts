@@ -91,6 +91,63 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     ],
   },
   {
+    slug: "medical-clinics",
+    label: "Medical Clinics",
+    title: "Medical Clinic Website Redesign: 2 Free Previews | SwiftLift",
+    description:
+      "Medical clinic website redesign for small practices: two live previews of your new site in 48 hours, pay only when you're happy. From $299.",
+    eyebrow: "Website redesign for medical clinics",
+    h1: "A medical clinic website patients can trust and use",
+    intro:
+      "SwiftLift redesigns websites for small medical clinics and family practices. We rebuild your existing site into two modern versions in 48 hours, so patients can quickly find your services, hours and how to book. You browse both live previews, choose one, and pay only when you're happy.",
+    painH2: "Signs your clinic website is letting patients down",
+    pains: [
+      "The phone number, hours and address are hard to find on mobile",
+      "Services and doctors are listed on one long, crowded page",
+      "Booking or new-patient information is missing or out of date",
+      "The design looks dated next to other clinics in search results",
+      "The site loads slowly and looks broken on phones",
+    ],
+    buildH2: "What we build for medical clinics",
+    builds: [
+      {
+        title: "Contact-first layout",
+        body: "Call and booking buttons stay visible on every page, so a patient is never more than one tap away from reaching your clinic.",
+      },
+      {
+        title: "Clear services and doctors",
+        body: "Each service and practitioner is explained in plain language, so patients understand what you offer and search engines can match it.",
+      },
+      {
+        title: "Trustworthy presentation",
+        body: "Calm, professional layouts with team introductions, clinic photos and new-patient details where patients look for them.",
+      },
+      {
+        title: "Fast and mobile-ready",
+        body: "Lightweight static sites that load quickly on phones — with basic on-page SEO structure included.",
+      },
+    ],
+    cases: ["westsideMedical", "friendlyDental"],
+    faqs: [
+      {
+        q: "How much does a medical clinic website redesign cost?",
+        a: "Classic Facelift is $299 USD and Growth Facelift, our conversion-focused layout, is $499 USD. You see both versions and only pay after your revisions, once you're happy.",
+      },
+      {
+        q: "Can you redesign my clinic website if another company built it?",
+        a: "Yes. Send us your current website address. We use your existing content as the starting point and rebuild it into two new versions. Your current site stays live until you are ready to switch.",
+      },
+      {
+        q: "Can patients book appointments online from the new site?",
+        a: "Yes. We link your booking buttons to the scheduling system you already use. Deeper booking integrations are available as a quoted upgrade.",
+      },
+      {
+        q: "Will the new website store patient health information?",
+        a: "No. SwiftLift builds marketing websites. Contact forms are meant for general inquiries; patient records and health information should stay in your clinic's own software.",
+      },
+    ],
+  },
+  {
     slug: "contractors",
     label: "Contractors",
     title: "Contractor Website Redesign — 2 Free Previews | SwiftLift",
