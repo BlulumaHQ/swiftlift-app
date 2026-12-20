@@ -28,8 +28,10 @@ export default {
     const url = new URL(request.url);
     const host = url.hostname.replace(/\.$/, "");
 
-    if (host.startsWith("www.")) {
-      url.hostname = host.slice(4);
+    // One address only: https, no www.
+    if (host.startsWith("www.") || (host === "swiftlift.app" && url.protocol === "http:")) {
+      url.hostname = host.replace(/^www\./, "");
+      url.protocol = "https:";
       return Response.redirect(url.toString(), 301);
     }
 
