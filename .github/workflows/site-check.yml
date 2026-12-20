@@ -1,0 +1,66 @@
+# 每次 push 到 main：建置 → 檢查新版本 → 等正式網站更新 → 檢查正式網站 → 結果寫進 HQ。
+# 不用 AI、不用金鑰（用 GitHub 簽發的短效身分驗證）。目前只警告，不擋上線。
+name: site-check
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: site-check
+  cancel-in-progress: true
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Build
+        run: bun install --frozen-lockfile && bun run build
+      - name: Install checker
+        run: npm install --prefix .github/site-check --no-audit --no-fund
+      - name: Check the new build
+        continue-on-error: true
+        run: |
+          npx -y wrangler@4 dev --port 8787 --ip 127.0.0.1 > wrangler-dev.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:8787/ && break; sleep 1; done
+          timeout 600 node .github/site-check/check.mjs http://127.0.0.1:8787 --out out
+      - name: Wait for the live site
+        id: live
+        run: |
+          domain=$(node -p "require('./.github/site-check/config.json').domain")
+          want=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -1)
+          ok=false
+          for i in $(seq 48); do
+            if curl -sL "https://$domain/?v=$GITHUB_RUN_ID-$i" | grep -qF "$want"; then ok=true; break; fi
+            sleep 10
+          done
+          echo "went_live=$ok" >> "$GITHUB_OUTPUT"
+          echo "domain=$domain" >> "$GITHUB_OUTPUT"
+      - name: Check the live site
+        continue-on-error: true
+        run: timeout 600 node .github/site-check/check.mjs "https://${{ steps.live.outputs.domain }}" --live --out out
+      - name: Report to HQ
+        if: always() && !cancelled()
+        run: |
+          mkdir -p out
+          cat out/*.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          token=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=bluluma-deploy-check" | jq -r .value)
+          [ -f out/build.json ] || echo null > out/build.json
+          [ -f out/live.json ] || echo null > out/live.json
+          jq -n --slurpfile b out/build.json --slurpfile l out/live.json --arg w "${{ steps.live.outputs.went_live }}" \
+            '{build: $b[0], live: $l[0], went_live: (if $w == "" then null else $w == "true" end)}' > payload.json
+          curl -sS --fail-with-body --retry 3 -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            --data-binary @payload.json https://uzdjwpkgldzhnoxjeyrw.supabase.co/functions/v1/deploy-check
+      - uses: actions/upload-artifact@v4
+        if: always() && !cancelled()
+        with:
+          name: site-check
+          path: out
+          retention-days: 30

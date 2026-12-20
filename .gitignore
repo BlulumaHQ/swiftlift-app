@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# site-check
+.github/site-check/node_modules
+.github/site-check/package-lock.json
+.wrangler

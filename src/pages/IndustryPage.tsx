@@ -39,7 +39,7 @@ interface CaseData {
   imageA: string;
   imageB: string;
   previewA: string;
-  previewB: string;
+  previewB: string; // "" = no public version, the link is hidden
   testimonial?: { quote: string; author: string };
 }
 
@@ -51,8 +51,8 @@ const CASES: Record<CaseKey, CaseData> = {
     summary: "Modern dental website focused on trust, clarity, and stronger appointment conversion.",
     imageA: dentalA,
     imageB: dentalB,
-    previewA: "https://friendly-dental-centre-preview.lovable.app/",
-    previewB: "https://friendly-dental-preview-02.lovable.app/",
+    previewA: "https://friendlydental.ca/",
+    previewB: "",
     testimonial: {
       quote:
         "Sony Lin has managed our professional websites for years, and he’s always been punctual, dependable, and professional. Thank you, Sony, for taking such good care of our websites. I’d recommend him without hesitation to anyone looking for a web designer.",
@@ -140,8 +140,8 @@ const CASES: Record<CaseKey, CaseData> = {
     summary: "Luxury real estate presentation with a more polished, property-first experience.",
     imageA: oneParkA,
     imageB: oneParkB,
-    previewA: "https://one-park-home-preview-01.lovable.app/",
-    previewB: "https://one-park-home-concept-preview.lovable.app/",
+    previewA: "https://one-park-home.bluluma.com/",
+    previewB: "https://oneparkhome-b.netlify.app/",
   },
   artsAutomotive: {
     company: "Art's Automotive",
