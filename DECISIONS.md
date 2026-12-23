@@ -2,6 +2,7 @@
 
 新的放最上面。格式：`- YYYY-MM-DD：決定內容（為什麼）`。資料來源：roadmap.md、AGENTS.md 與 git commit 訊息。
 
+- 2026-12-23：每頁靜態 HTML 都帶完整正文（build 時用真正的 React 頁面產生），不跑 JavaScript 的 AI 爬蟲也讀得到；原本 16 頁都是 0 字。上線檢查加「爬蟲讀得到正文」，讀不到就是紅燈。（Sony 要求自己公司網站不能漏）
 - 2026-12-14：首頁 hero 改用 Hero工廠 H07 重做，依裝置調整大小。
 - 2026-12-11：header logo 桌面 64px / 手機 44px，12px 說明文字提高到 14px。
 - 2026-12-10：SEO：首頁與 6 個產業頁用關鍵字開頭的 meta，首頁 H1 改為「Website Facelift」。

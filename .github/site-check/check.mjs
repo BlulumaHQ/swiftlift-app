@@ -92,9 +92,13 @@ await pool(paths, 6, async (p) => {
     const bots = raw.match(/<meta[^>]+name=["']robots["'][^>]*>/gi)?.join(" ") ?? "";
     if (/noindex/i.test(bots)) add("red", "noindex", "頁面被設成不讓 Google 收錄", "meta robots", p);
     if (!/<title[^>]*>\s*[^<\s]/i.test(raw)) add("red", "title", "沒有頁面標題", p, p);
+    // AI crawlers do not run JavaScript: the heading and text must already be in the raw HTML.
+    const body = (raw.split(/<body[^>]*>/i)[1] ?? "").replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, " ");
+    const chars = body.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, "").length;
+    if (!/<h1[\s>]/i.test(body) || chars < 100) add("red", "raw-text", "AI 和搜尋爬蟲讀不到內容（原始 HTML 沒有主標題或正文）", `${chars} 字`, p);
   }
 });
-done.push("每頁直接打開");
+done.push("每頁直接打開", "爬蟲讀得到正文");
 
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36 BlulumaSiteCheck" });
 await pool(deep, 3, async (p) => {
