@@ -1,11 +1,11 @@
 // Preview studio: the homepage engine without a fixed layout. Same machinery as preview-lab (Batches API, a tick a minute), other thinking:
-//   - no template: each page starts from cards in _shared/directions.ts that the last ten pages did not use, or from something better
-//   - it remembers what every page looked like (qc.dna) and the reviewer compares the new page with the latest others. A sibling is redesigned, not patched
+//   - no template: each job draws random cards from _shared/directions.ts as a starting point, or finds something better.
+//     Jobs are independent: nothing is remembered or compared with earlier clients, so a repeat may happen and is fine
 //   - the clients' photos are copied into our storage first, so a site that blocks its pictures elsewhere still works
 //   run  {secret, sites:[{website, business, brand, cast?}]}  tick {secret}  remake {secret, id, v, notes}. Never emails anyone.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { liveImages, scrape } from "../_shared/scrape.ts";
-import { hand, taken, type Dna } from "../_shared/directions.ts";
+import { draw } from "../_shared/directions.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const BASE = Deno.env.get("SUPABASE_URL")!;
@@ -95,14 +95,6 @@ Order 3 to 6, only what the idea needs, each at the size and crop its place need
 - End each prompt with: "No text, no lettering, no logos, no signs, no number plates." Only when their name stands large and readable on a vehicle or building, ask to keep that one name exactly.
 - Real working photograph, natural colour, slightly imperfect, no HDR. One light and colour mood for all. Two shots never show the same subject from the same side.`;
 
-// Pages made lately, newest first: what they were built from and how they look.
-async function recent(notId: string, max: number): Promise<{ id: string; dna: Dna; first?: string; last?: string }[]> {
-  const { data } = await db.from("auto_previews").select("project_id,created_at,dna:qc->dna,shots:qc->shots").not("qc->dna", "is", null).neq("project_id", notId).order("created_at", { ascending: false }).limit(max);
-  return (data || []).map((x: Any) => {
-    const urls = ((x.shots || []) as Any[]).map((b) => b?.source?.url).filter((u) => u && /desktop-/.test(u));
-    return { id: x.project_id, dna: x.dna, first: urls[0], last: urls.at(-1) };
-  });
-}
 // Their pictures, copied to our storage. Sites that refuse to show pictures elsewhere, or that go offline, no longer break the page.
 async function mirror<T extends { src: string }>(id: string, list: T[]): Promise<Map<string, string>> {
   const map = new Map<string, string>();
@@ -139,8 +131,16 @@ async function save(id: string, v: string, patch: Record<string, Any>, used?: Us
     output_tokens: (r.output_tokens || 0) + (used?.outTok || 0),
   }).eq("project_id", id).eq("version", v);
 }
-async function next(body: Record<string, unknown>) {
-  await fetch(SELF, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, secret: await cfg("ingest_secret") }) });
+async function next(body: Record<string, unknown>, tries = 0): Promise<void> {
+  const payload = JSON.stringify({ ...body, secret: await cfg("ingest_secret") });
+  try {
+    await fetch(SELF, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload });
+  } catch (e) { // functions may call each other only so often a minute: wait for our turn
+    if (tries > 3 || !/rate limit/i.test(String(e))) throw e;
+    const ms = Number(String(e).match(/after (\d+)ms/)?.[1] || 50000);
+    await new Promise((ok) => setTimeout(ok, ms + Math.random() * 15000));
+    await next(body, tries + 1);
+  }
 }
 const usable = (u?: string | null) => !!u && !/\.(svg|avif|ico)(\?|$)/i.test(u);
 
@@ -155,7 +155,6 @@ async function brief(id: string) {
   const images = found.map((i) => ({ ...i, src: ours.get(i.src) || i.src }));
   if (s.logo) s.logo = ours.get(s.logo) || s.logo;
   const { cast = {}, notes = "" } = (await load(id)).row("A").qc || {};
-  const others = await recent(id, 12);
   const size = (i: Any) => (i.w ? `${i.w}x${i.h}px${i.w < 900 ? ", too small for a hero" : ""}` : "size unknown");
   const old = await screens("THEIR WEBSITE TODAY", p.source_url, "desktop", 4);
   const content: Block[] = [...old];
@@ -183,15 +182,12 @@ CONCEPT = {"name":"","idea":"one sentence: the idea and where in their story it 
 
 HOW TO WORK
 You are free. There is no house style and no standard page. The owner of the studio looks at ten of our pages in a row and wants to say "wow" ten times, each time for another reason. He sent the last ones back because they were good but all the same: a headline at the left on a wide photo with three slides, a big statement with a year, a list of services in huge letters, a photo beside a colour block, and a phone number across the whole footer. A small price is no reason for a small idea.
-These cards are only to get you started. Combine, bend or replace them; your own idea is welcome when it is stronger. ${notes ? `The art director says about this one: ${notes}` : ""}
+The cards below were drawn at random for this job, to push you away from your first habit. Combine, bend or replace them; your own idea is welcome when it is stronger. ${notes ? `The art director says about this one: ${notes}` : ""}
 
-${hand(others.slice(0, 10).map((o) => o.dna), cast)}
-
-LATEST PAGES WE MADE. Yours may not resemble any of them in first screen, rhythm, type, colour balance or ending:
-${taken(others.map((o) => o.dna))}
+${two ? `DRAWN FOR A\n${draw(cast)}\n\nDRAWN FOR B\n${draw()}` : draw(cast)}
 
 ${two ? `A and B must look like two studios worked for the same client: nothing in their dna is the same.` : `One concept.`}
-Test it: cover the logo. Could it be one of the pages above, or any other company's? Then start again. Hold it beside their website today: if a customer could prefer the old one, make it stronger.
+Test it: cover the logo. Could it be any other company's? Then start again. Hold it beside their website today: if a customer could prefer the old one, make it stronger.
 
 ${PHOTOS}
 
@@ -278,9 +274,6 @@ ${other ? `A SECOND DESIGNER IS DOING THIS, so stay away from it: ${other.idea} 
 
 ${row(v).qc.again ? `YOUR FIRST VERSION WAS SENT BACK. ${row(v).qc.again}\nDo not repair it. Compose the page anew.` : ""}
 
-OUR LATEST PAGES, which yours may not resemble:
-${taken((await recent(id, 10)).map((o) => o.dna))}
-
 NEW PHOTOS made for this page (a shot in the concept that is not listed here could not be made, so design without it):
 ${shots.map((x) => `${BUCKET}/${x.path}  [${x.size}px${x.clear ? ", cut out, transparent" : ""}] ${x.key}: ${x.use}`).join("\n") || "none"}
 THEIR OWN IMAGES (nothing else is allowed; when a new photo shows the same thing, use the new one):
@@ -330,8 +323,6 @@ async function look(id: string, v: string, n: number) {
   }
   const c: Block[] = [];
   APPROVED.forEach((u, i) => c.push(txt(`REFERENCE ${i + 1}: another client's page the studio owner scored 9 of 10. It shows the level of finish, not a layout to repeat`), imgUrl(u)));
-  const others = (await recent(id, 8)).filter((o) => o.first).slice(0, 6);
-  others.forEach((o, i) => { c.push(txt(`OUR OTHER PAGE ${i + 1}, first screen`), imgUrl(o.first!)); if (o.last && o.last !== o.first) c.push(txt(`OUR OTHER PAGE ${i + 1}, ending`), imgUrl(o.last)); });
   REJECTED.forEach((u, i) => c.push(txt(`REFERENCE ${APPROVED.length + i + 1}: a page the studio owner REJECTED (${i ? "uglier than the client's old website: white and empty, photos shrunk into boxes, looks like a document. This is a 4" : "colour too bold, typeface does not go with the logo"})`), imgUrl(u)));
   c.push(...pics.desktop, ...pics.mobile, ...(Array.isArray(old) ? old.slice(0, 4).map((b: Any) => (b.type === "text" ? txt(b.text.replace("THEIR WEBSITE TODAY", "THEIR OLD SITE")) : b)) : []));
   if (usable(plan.logo?.url)) c.push(txt("THE REAL LOGO:"), imgUrl(plan.logo.url));
@@ -340,9 +331,8 @@ Judge only the NEW PAGE pictures, and judge the desktop page and the phone page 
 Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine. A pinned scene that shows one state is fine if it looks complete.
 "stop" lists basic errors that may never reach a client: logo missing, wrong, unreadable against its background or too small; text unreadable or covering a face or the subject of a photo; overlapping, cut-off or overflowing text; broken or missing image; empty holes or plain colour blocks where a photo should be; colours that clash with the logo.
 Scores 1 to 10 (8 = a good studio would sign it, 5 = template), for each screen: wow (would the owner stop and show this to somebody? 9 = an idea nobody has seen for this trade, perfectly made; 7 = handsome but expected; 5 = seen a hundred times), match (colour and typeface belong to this logo; compare with the references), fresh (beside the old site it is plainly new), craft (layout, type, spacing, footer), calm (nothing fights for attention; bold is welcome when it is in control).
-"sibling": put the first screen, the rhythm and the ending beside OUR OTHER PAGES. true if the owner could say "same layout again" about any of them, even with other colours and photos; "sibling_why" says what is the same. Common habits count: headline left on a wide photo with slide controls, giant phone number as the ending, services as a list of huge words, statement plus big year.
 "beats_old": put the first screen and the whole page beside THEIR OLD SITE. true only if the business owner would clearly prefer the new one at first glance, on that screen. A full-width photo on the old site against a small or missing one on the new page is false. When in doubt, false.
-Return only JSON: {"desktop":{"beats_old":false,"why":"one sentence","stop":[],"match":0,"fresh":0,"craft":0,"calm":0,"wow":0},"phone":{"beats_old":false,"why":"","stop":[],"match":0,"fresh":0,"craft":0,"calm":0,"wow":0},"sibling":false,"sibling_why":"","fixes":["the 3 to 7 changes that matter most, concrete, each starting with Desktop:, Phone: or Both:"]}`));
+Return only JSON: {"desktop":{"beats_old":false,"why":"one sentence","stop":[],"match":0,"fresh":0,"craft":0,"calm":0,"wow":0},"phone":{"beats_old":false,"why":"","stop":[],"match":0,"fresh":0,"craft":0,"calm":0,"wow":0},"fixes":["the 3 to 7 changes that matter most, concrete, each starting with Desktop:, Phone: or Both:"]}`));
   await ask(id, v, "look", n, JUDGE, "medium", "You review website designs. You are precise and never flatter.", c, 16000);
 }
 type Side = { beats_old: boolean; stop: string[]; match: number; fresh: number; craft: number; calm: number; wow: number; why: string };
@@ -352,11 +342,11 @@ const passes = (s: Side) => s.beats_old === true && !s.stop.length && Math.min(.
 async function gotLook(id: string, v: string, n: number, out: Out) {
   const { row } = await load(id);
   const { looks = [], pics } = row(v).qc;
-  const r = asJson(out.text) as { desktop: Side; phone: Side; fixes: string[]; sibling: boolean; sibling_why: string };
-  const pass = passes(r.desktop) && passes(r.phone) && !r.sibling;
+  const r = asJson(out.text) as { desktop: Side; phone: Side; fixes: string[] };
+  const pass = passes(r.desktop) && passes(r.phone);
   const done = pass || n >= MAX_FIX;
   // Keep the best round, not the last one. The weaker screen decides.
-  const worth = (s: Side) => sum(s) - 2 * s.stop.length - (s.beats_old ? 0 : 4) - (r.sibling ? 8 : 0);
+  const worth = (s: Side) => sum(s) - 2 * s.stop.length - (s.beats_old ? 0 : 4);
   const score = Math.min(worth(r.desktop), worth(r.phone)) + (worth(r.desktop) + worth(r.phone)) / 100;
   const best = row(v).qc.best as { score: number; html: string; n: number } | undefined;
   const html = row(v).html as string;
@@ -366,9 +356,9 @@ async function gotLook(id: string, v: string, n: number, out: Out) {
     qc: { looks: [...looks, { n, ...r, pass }], shots: [...pics.desktop, ...pics.mobile], pics: {}, waits: 0, job: null, best: done ? { score: keep.score, n: keep.n } : keep },
   }, out);
   if (done) return;
-  // Same layout as another page, or nice but ordinary: no patching, a new composition (once).
-  if (!row(v).qc.again && (r.sibling || Math.max(r.desktop.wow, r.phone.wow) <= 6)) {
-    await save(id, v, { qc: { again: `${r.sibling ? `It looks like another page of ours: ${r.sibling_why}. ` : "It is handsome but expected; nobody would show it to a friend. "}What the director saw: ${r.desktop.why} ${r.phone.why} ${r.fixes.join(" ")}` } });
+  // Nice but ordinary: no patching, a new composition (once).
+  if (!row(v).qc.again && Math.max(r.desktop.wow, r.phone.wow) <= 6) {
+    await save(id, v, { qc: { again: `It is handsome but expected; nobody would show it to a friend. What the director saw: ${r.desktop.why} ${r.phone.why} ${r.fixes.join(" ")}` } });
     return void (await next({ action: "build", id, v, n: n + 1 }));
   }
   await next({ action: "fix", id, v, n: n + 1 });
@@ -475,8 +465,7 @@ Deno.serve(async (req) => {
       const brand = x.brand === "swiftlift" ? "swiftlift" : "swiftsite";
       const { data: p, error } = await db.from("projects").insert({ client_email: "sony@bluluma.com", client_name: "LAB TEST", business_name: x.business, source_url: x.website, brand, status: "previews_expired", source_app: "lab", project_type: "redesign", notes: "LAB TEST, not a real client" }).select("id").single();
       if (error) return json({ error: error.message, ids }, 500);
-      // The cast is on record at once, so pages made at the same time keep away from each other.
-      await db.from("auto_previews").insert((brand === "swiftsite" ? ["A"] : ["A", "B"]).map((version) => ({ project_id: p.id, version, status: "building", model: DESIGN, qc: { engine: "studio", cast: x.cast || {}, notes: x.notes || "", ...(x.cast && version === "A" ? { dna: x.cast } : {}) }, started_at: new Date().toISOString() })));
+      await db.from("auto_previews").insert((brand === "swiftsite" ? ["A"] : ["A", "B"]).map((version) => ({ project_id: p.id, version, status: "building", model: DESIGN, qc: { engine: "studio", cast: x.cast || {}, notes: x.notes || "" }, started_at: new Date().toISOString() })));
       ids.push(p.id);
     }
     EdgeRuntime.waitUntil(Promise.all(ids.map((id) => next({ action: "brief", id, v: "A" }))));

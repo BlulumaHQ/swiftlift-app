@@ -1,11 +1,11 @@
-// Starting points for a homepage design, so that no two clients get the same page.
+// Starting points for a homepage design, drawn at random for every job, so that our pages vary by themselves.
 // These are NOT rules and NOT templates. A card is one sentence that starts a designer thinking; the page bends it, joins two, or
 // drops it for something better. Add cards freely. What every page must do (be readable, true, usable on a phone) is not here.
-// What the last pages used is remembered in auto_previews.qc.dna; those cards are out of the deck until ten other pages have passed.
+// No memory on purpose: a new client never saw the last one's page, so a repeat is fine. Only "always the same" is not.
 
 type Cards = Record<string, string>;
 export type Suit = "hero" | "footer" | "nav" | "flow" | "type" | "ground" | "delight";
-export type Dna = Partial<Record<Suit, string>> & { font?: string; summary?: string };
+export type Cast = Partial<Record<Suit, string>>;
 
 export const DECK: Record<Suit, Cards> = {
   hero: {
@@ -118,16 +118,13 @@ export const DECK: Record<Suit, Cards> = {
 
 const SUITS = Object.keys(DECK) as Suit[];
 
-/** The cards nobody used on the last pages, as text for the designer. Cast cards are the art director's first choice for this client. */
-export function hand(recent: Dna[], cast: Dna = {}): string {
-  const out = SUITS.map((s) => {
-    const used = new Set(recent.map((d) => d[s]).filter(Boolean));
-    const free = Object.entries(DECK[s]).filter(([k]) => !used.has(k) || cast[s] === k);
-    const first = cast[s] && DECK[s][cast[s]!] ? `\n  First choice for this client: ${cast[s]}` : "";
-    return `${s.toUpperCase()}${first}\n${free.map(([k, t]) => `  ${k}: ${t}`).join("\n")}`;
-  });
-  return out.join("\n\n");
-}
-export function taken(recent: Dna[]): string {
-  return recent.map((d) => `- ${SUITS.map((s) => d[s]).filter(Boolean).join(" / ")}${d.font ? ` / ${d.font}` : ""}${d.summary ? `. ${d.summary}` : ""}`).join("\n") || "- nothing yet";
+/** A random hand: a few cards of each suit. A cast card (chosen by an art director) is named as the first choice. */
+export function draw(cast: Cast = {}, each = 3): string {
+  return SUITS.map((s) => {
+    const all = Object.keys(DECK[s]);
+    for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+    const first = cast[s] && DECK[s][cast[s]!] ? cast[s]! : null;
+    const keys = first ? [first, ...all.filter((k) => k !== first)].slice(0, each) : all.slice(0, each);
+    return `${s.toUpperCase()}${first ? ` (first choice: ${first})` : ""}\n${keys.map((k) => `  ${k}: ${DECK[s][k]}`).join("\n")}`;
+  }).join("\n\n");
 }
