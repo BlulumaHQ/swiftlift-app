@@ -133,7 +133,7 @@ Sections
 - Awards older than ten years: say it once, calmly, never as the main selling point.
 
 Footer (designed, not four columns on black)
-- A full-width closing scene that finishes the idea: one strong line, then the phone number or main action set as large as the width allows, then address, hours, contact and page links, then the credit.
+- A full-width closing scene that finishes the idea: one strong line, then the phone number or main action set as large as the width allows (the whole number visible with side margins at 390px, 1280px and 1440px: about 11vw at most for a 12-character number in a condensed font, 8vw in a normal one), then address, hours, contact and page links, then the credit.
 
 Type and colour
 - Two Google Fonts chosen for this trade. Not Inter, Roboto, Poppins, Montserrat, Playfair Display, DM Sans, Barlow or Oswald. Body 17–19px, nothing under 15px.
@@ -205,7 +205,7 @@ object this business works on, a room or street mood that fits the trade and the
 Never: their shopfront, building, vehicles with their name, signs, staff presented as their team, a portrait looking at the camera, before/after results,
 medical or dental results, dishes or products presented as what they sell, awards, uniforms with a logo, brand badges, readable text, number plates, children.`;
 
-type Made = { src: string; alt: string; w: number; h: number };
+type Made = { src: string; alt: string; w: number; h: number; hero: boolean };
 type Plan = { business: string; photos: { alt: string; prompt: string }[] };
 // The answers are plain labelled lines, not JSON: one stray quote mark in a photo description used to lose all the photos.
 export function readPlan(t: string, want: number): Plan {
@@ -300,7 +300,7 @@ async function newPhotos(plan: Plan, folder: string, began: number): Promise<{ m
     tries.forEach((t, i) => {
       if (t.status === "fulfilled") {
         cost += t.value.cost;
-        fresh.push({ src: t.value.url, alt: todo[i].alt, w: 1536, h: 1024, from: todo[i] });
+        fresh.push({ src: t.value.url, alt: todo[i].alt, w: 1536, h: 1024, hero: todo[i] === plan.photos[0], from: todo[i] });
       } else note = String(t.reason?.message || t.reason).slice(0, 300);
     });
     if (!fresh.length) break;
@@ -351,9 +351,18 @@ async function qc(html: string, s: Scraped, okImages: Pic[], business: string, b
   return { pass: problems.length === 0, problems, images_used: used.length };
 }
 
+// Very large lines (the phone number in the footer, a one-word headline) sometimes come out wider than the screen.
+// This shrinks such a line until it fits inside its own column, at every screen size.
+const FIT = `<script>(function(){function fit(){var W=document.documentElement.clientWidth;document.querySelectorAll('h1,h1 *,h2,footer a,footer p,footer h2,footer h3,footer div,footer span,footer strong').forEach(function(e){
+var own=[].some.call(e.childNodes,function(n){return n.nodeType===3&&n.data.trim()});if(!own)return;if(e.dataset.fit!==undefined){e.style.fontSize=e.dataset.fit;delete e.dataset.fit}var s=parseFloat(getComputedStyle(e).fontSize);if(s<40)return;
+var g=document.createRange();g.selectNodeContents(e);var b=g.getBoundingClientRect();if(!b.width)return;var p=e.parentElement,c=getComputedStyle(p),r=p.getBoundingClientRect();
+var room=Math.min(W-16,r.right-parseFloat(c.paddingRight||0))-Math.max(b.left,0);if(b.right>W-8&&room>80){e.dataset.fit=e.style.fontSize;e.style.setProperty('font-size',Math.floor(s*Math.min(1,room/b.width)*.985)+'px','important')}})}
+fit();addEventListener('load',fit);if(document.fonts)document.fonts.ready.then(fit);var t;addEventListener('resize',function(){clearTimeout(t);t=setTimeout(fit,120)})})()</script>`;
 function finishHtml(html: string): string {
   const head = `<meta name="robots" content="noindex, nofollow"><base target="_top">`;
-  return html.replace(/<head([^>]*)>/i, `<head$1>${head}`);
+  const end = html.toLowerCase().lastIndexOf("</body>");
+  const page = end > 0 ? html.slice(0, end) + FIT + html.slice(end) : html;
+  return page.replace(/<head([^>]*)>/i, (_m, a) => `<head${a}>${head}`);
 }
 
 // ---------------- actions ----------------
@@ -412,6 +421,12 @@ async function watchdog(projectId: string) {
   await finalize(projectId);
 }
 
+const newPhotoNote = (m?: Made) =>
+  !m ? "" : ` NEW, made for this design: use it large, never captioned as their shop, team or work.${
+    m.hero
+      ? " This is the hero photo. Its left 45% is empty on purpose: the headline stays inside that part (max-width about 45vw, smaller type if needed) and never runs over hands, tools or the subject. On phones put the words above or below the photo."
+      : " It has no empty side: put words beside it on a solid colour, not on top of it."}`;
+
 async function actionBuild(b: Record<string, any>) {
   await requireSecret(b.secret);
   const v = b.v === "B" ? "B" : "A";
@@ -449,7 +464,7 @@ async function actionBuild(b: Record<string, any>) {
     const canSee = (u?: string | null) => !!u && !/\.(svg|avif|ico)(\?|$)/i.test(u);
     const pictures = [
       ...(canSee(s.logo) ? [{ label: "THEIR LOGO:", url: s.logo! }] : []),
-      ...okImages.filter((i) => canSee(i.src) && i.src !== s.logo && i.w >= 400).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 8).map((i) => ({ label: `PHOTO ${i.src} (${i.w}×${i.h}px)${extra.made.some((m) => m.src === i.src) ? " NEW, made for this design: use it large, the first one in the hero. Its left 45% is empty on purpose: the headline stays inside that part (max-width about 45vw, smaller type if needed) and never runs over hands, tools or the subject. On phones put the words above or below the photo, not on the subject. Don't caption it as their shop, team or work." : ""}`, url: i.src })),
+      ...okImages.filter((i) => canSee(i.src) && i.src !== s.logo && i.w >= 400).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 8).map((i) => ({ label: `PHOTO ${i.src} (${i.w}×${i.h}px)${newPhotoNote(extra.made.find((m) => m.src === i.src))}`, url: i.src })),
     ];
     const out = await claude(systemPrompt(brand), userPrompt(s, okImages, p.business_name || "", style), pictures, WATCH_SECONDS - 25 - (Date.now() - began) / 1000);
     const html = finishHtml(out.html);
