@@ -417,7 +417,7 @@ ${s.text}
 ${pages}`;
 }
 
-async function claude(system: string, user: string, pictures: { label: string; url: string }[] = []): Promise<{ html: string; inTok: number; outTok: number; stop: string }> {
+async function claude(system: string, user: string, pictures: { label: string; url: string }[] = [], seconds = WATCH_SECONDS - 30): Promise<{ html: string; inTok: number; outTok: number; stop: string }> {
   const key = await anthropicKey();
   if (!key) throw new Error("No Anthropic API key set (ANTHROPIC_API_KEY)");
   const content = [
@@ -428,17 +428,121 @@ async function claude(system: string, user: string, pictures: { label: string; u
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system, messages: [{ role: "user", content }] }),
-    signal: AbortSignal.timeout((WATCH_SECONDS - 30) * 1000),
+    signal: AbortSignal.timeout(seconds * 1000),
   });
   const data = await r.json();
   // A picture the API can't open must not cost the client their preview: go on without pictures.
-  if (r.status === 400 && pictures.length && /image|download|url/i.test(JSON.stringify(data))) return await claude(system, user);
+  if (r.status === 400 && pictures.length && /image|download|url/i.test(JSON.stringify(data))) return await claude(system, user, [], seconds - 15);
   if (!r.ok) throw new Error(`Claude ${r.status}: ${JSON.stringify(data).slice(0, 300)}`);
   const text = (data.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
   const start = text.search(/<!DOCTYPE html|<html/i);
   const end = text.toLowerCase().lastIndexOf("</html>");
   const html = start >= 0 && end > start ? text.slice(start, end + 7) : text;
   return { html, inTok: data.usage?.input_tokens || 0, outTok: data.usage?.output_tokens || 0, stop: data.stop_reason || "" };
+}
+
+// ---------------- new photos when theirs are too small ----------------
+// Old sites often only have 300px pictures. When there aren't two photos big enough for a hero, OpenAI makes up to
+// three (needs OPENAI_API_KEY; without it, or when anything fails, the page is simply designed without them).
+const IMAGE_MODEL = "gpt-image-2.5-flare";
+const IMAGE_OUT = 30; // USD per million image output tokens
+const PHOTO_RULES = `What a new photo may show: hands or a person at work seen from the side or behind, tools, materials, the kind of
+object this business works on, a room or street mood that fits the trade and the city. It illustrates the trade.
+Never: their shopfront, building, vehicles with their name, signs, staff presented as their team, a portrait looking at the camera, before/after results,
+medical or dental results, dishes or products presented as what they sell, awards, uniforms with a logo, brand badges, readable text, number plates, children.`;
+
+type Made = { src: string; alt: string; w: number; h: number };
+type Plan = { business: string; photos: { alt: string; prompt: string }[] };
+const jsonIn = (t: string) => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+
+async function ask(content: unknown[], max: number): Promise<{ text: string; cost: number }> {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": (await anthropicKey())!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: max, messages: [{ role: "user", content }] }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(`Claude ${r.status}: ${JSON.stringify(d).slice(0, 200)}`);
+  return {
+    text: (d.content || []).map((c: { text?: string }) => c.text || "").join(""),
+    cost: ((d.usage?.input_tokens || 0) * PRICE_IN + (d.usage?.output_tokens || 0) * PRICE_OUT) / 1e6,
+  };
+}
+
+const HERO_SIZE = (i: Pic) => i.w >= 1100 && i.h >= 600;
+
+async function planPhotos(s: Scraped, pics: Pic[], v: string): Promise<{ plan: Plan; cost: number }> {
+  const big = pics.filter((i) => i.src !== s.logo && HERO_SIZE(i)).length;
+  const want = big >= 2 ? 0 : 3 - big;
+  const out = await ask([{ type: "text", text: `You are art director for a small-business website redesign (design ${v}). Return only JSON:
+{"business":"the business's real name, normal capitals, no slogan or city","photos":[{"alt":"plain description, under 12 words","prompt":""}]}
+Give exactly ${want} photos${want ? "; the first is the hero" : " (empty list)"}.
+
+Each prompt describes one realistic landscape photograph in 60 to 110 words: subject, setting, real light, lens, and what stays empty.
+- Hero: main subject in the right half, the left 45% calm and uncluttered for a headline. The others: a different subject and distance, no empty side needed.
+- All photos share one light and colour mood that suits this brand's colours: ${s.colors.join(", ") || "choose one that fits the trade"}.
+- It must look like a working photographer took it: slightly imperfect, natural skin, no studio gloss, no staged smiles, no HDR.
+- End each prompt with: "No logos, no signs, no text, no number plates."
+${PHOTO_RULES}
+
+SITE TITLE: ${s.title}
+DESCRIPTION: ${s.description}
+${s.text.slice(0, 3000)}` }], 1500);
+  const plan = jsonIn(out.text) as Plan;
+  plan.photos = (plan.photos || []).slice(0, want);
+  return { plan, cost: out.cost };
+}
+
+async function drawPhoto(key: string, prompt: string, path: string): Promise<{ url: string; cost: number }> {
+  const r = await fetch("https://api.openai.com/v1/images/generations", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ model: IMAGE_MODEL, prompt, size: "1536x1024", quality: "high", output_format: "jpeg", output_compression: 85 }),
+    signal: AbortSignal.timeout(110000),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(`OpenAI ${r.status}: ${d.error?.message || "unknown"}`.slice(0, 300));
+  const bytes = Uint8Array.from(atob(d.data[0].b64_json), (c) => c.charCodeAt(0));
+  const { error } = await db.storage.from("preview-assets").upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+  if (error) throw error;
+  return { url: db.storage.from("preview-assets").getPublicUrl(path).data.publicUrl, cost: ((d.usage?.output_tokens || 0) * IMAGE_OUT) / 1e6 };
+}
+
+// Looks at the new photos; returns the numbers of the ones that must not be used.
+async function badPhotos(made: Made[]): Promise<{ bad: number[]; cost: number }> {
+  const out = await ask([
+    ...made.flatMap((m, i) => [{ type: "text", text: `PHOTO ${i}` }, { type: "image", source: { type: "url", url: m.src } }]),
+    { type: "text", text: `These AI photos are for a real business's website. Reject one if it has readable or garbled text, a logo or brand badge, wrong hands, fingers, limbs or faces, impossible objects or tool use, or anything on this list.\n${PHOTO_RULES}\nReturn only JSON: {"reject":[{"photo":0,"why":""}]}` },
+  ], 500);
+  return { bad: (jsonIn(out.text).reject || []).map((x: { photo: number }) => Number(x.photo)), cost: out.cost };
+}
+
+async function newPhotos(plan: Plan, folder: string, began: number): Promise<{ made: Made[]; cost: number; note: string }> {
+  const key = Deno.env.get("OPENAI_API_KEY");
+  if (!plan.photos.length) return { made: [], cost: 0, note: "their own photos are large enough" };
+  if (!key) return { made: [], cost: 0, note: "no OPENAI_API_KEY" };
+  let cost = 0;
+  let note = "";
+  let todo = plan.photos;
+  const made: Made[] = [];
+  for (let round = 0; round < 2 && todo.length; round++) {
+    if (round && Date.now() - began > 110000) break; // leave time to write the page
+    const tries = await Promise.allSettled(todo.map((p, i) => drawPhoto(key, p.prompt, `ai/${folder}-${Date.now()}-${i}.jpg`)));
+    const fresh: (Made & { from: Plan["photos"][number] })[] = [];
+    tries.forEach((t, i) => {
+      if (t.status === "fulfilled") {
+        cost += t.value.cost;
+        fresh.push({ src: t.value.url, alt: todo[i].alt, w: 1536, h: 1024, from: todo[i] });
+      } else note = String(t.reason?.message || t.reason).slice(0, 300);
+    });
+    if (!fresh.length) break;
+    const look = await badPhotos(fresh);
+    cost += look.cost;
+    made.push(...fresh.filter((_, i) => !look.bad.includes(i)).map(({ from: _from, ...m }) => m));
+    todo = fresh.filter((_, i) => look.bad.includes(i)).map((f) => f.from);
+  }
+  return { made, cost, note };
 }
 
 // ---------------- quality check ----------------
@@ -547,6 +651,7 @@ async function actionBuild(b: Record<string, any>) {
   const { data: p } = await db.from("projects").select("*").eq("id", b.projectId).maybeSingle();
   if (!p) throw new HttpError(404, "project not found");
   const brand = brandOf(p.brand);
+  const began = Date.now();
   await db.from("auto_previews").update({ status: "building", started_at: new Date().toISOString() }).eq("project_id", p.id).eq("version", v);
 
   try {
@@ -559,12 +664,27 @@ async function actionBuild(b: Record<string, any>) {
     }
     if (s.text.length < 200) throw new Error("couldn't read enough content from their current site");
     const style = STYLE[`${brand}_${v}`] || STYLE.swiftlift_A;
+    // Extras: the real business name (for the page and the email) and new photos. Never a reason to lose the preview.
+    let extra: { made: Made[]; cost: number; note: string } = { made: [], cost: 0, note: "" };
+    try {
+      const { plan, cost } = await planPhotos(s, okImages, v);
+      if (!p.business_name && plan.business) {
+        p.business_name = plan.business.slice(0, 80);
+        await db.from("projects").update({ business_name: p.business_name }).eq("id", p.id).is("business_name", null);
+      }
+      extra = await newPhotos(plan, `${p.id}-${v}`, began);
+      extra.cost += cost;
+    } catch (e) {
+      extra.note = String(e instanceof Error ? e.message : e).slice(0, 300);
+    }
+    if (/OpenAI/.test(extra.note)) await tellSony("⚠️ Preview photos could not be made (the preview itself continues)", { Website: p.source_url, Reason: extra.note });
+    okImages.unshift(...extra.made.map((m) => ({ ...m, ok: true })));
     const canSee = (u?: string | null) => !!u && !/\.(svg|avif|ico)(\?|$)/i.test(u);
     const pictures = [
       ...(canSee(s.logo) ? [{ label: "THEIR LOGO:", url: s.logo! }] : []),
-      ...okImages.filter((i) => canSee(i.src) && i.src !== s.logo && i.w >= 400).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 8).map((i) => ({ label: `PHOTO ${i.src} (${i.w}×${i.h}px)`, url: i.src })),
+      ...okImages.filter((i) => canSee(i.src) && i.src !== s.logo && i.w >= 400).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 8).map((i) => ({ label: `PHOTO ${i.src} (${i.w}×${i.h}px)${extra.made.some((m) => m.src === i.src) ? " NEW, made for this design: use it large, the first one in the hero. Don't caption it as their shop, team or work." : ""}`, url: i.src })),
     ];
-    const out = await claude(systemPrompt(brand), userPrompt(s, okImages, p.business_name || "", style), pictures);
+    const out = await claude(systemPrompt(brand), userPrompt(s, okImages, p.business_name || "", style), pictures, WATCH_SECONDS - 25 - (Date.now() - began) / 1000);
     const html = finishHtml(out.html);
     const check = await qc(html, s, okImages, p.business_name || "", brand);
     if (out.stop === "max_tokens") check.problems.push("page cut off (hit the length limit)"), (check.pass = false);
@@ -573,12 +693,12 @@ async function actionBuild(b: Record<string, any>) {
       .update({
         status: check.pass ? "ready" : "failed",
         html,
-        qc: { ...check, scraped: { images: s.images.length, live_images: okImages.length, logo: s.logo, pages: s.pages.length, text_chars: s.text.length } },
+        qc: { ...check, scraped: { images: s.images.length, live_images: okImages.length, logo: s.logo, pages: s.pages.length, text_chars: s.text.length }, photos: { made: extra.made.map((m) => m.src), cost: extra.cost, note: extra.note } },
         error: check.pass ? null : check.problems.join("; "),
         model: MODEL,
         input_tokens: out.inTok,
         output_tokens: out.outTok,
-        cost_usd: (out.inTok * PRICE_IN + out.outTok * PRICE_OUT) / 1e6,
+        cost_usd: (out.inTok * PRICE_IN + out.outTok * PRICE_OUT) / 1e6 + extra.cost,
         finished_at: new Date().toISOString(),
       })
       .eq("project_id", p.id)
@@ -593,7 +713,7 @@ async function actionBuild(b: Record<string, any>) {
 
 // All versions done → send (all passed) or hand over to Sony (anything failed). Runs once per project.
 async function finalize(projectId: string) {
-  const { data: rows } = await db.from("auto_previews").select("version,status,error,cost_usd").eq("project_id", projectId);
+  const { data: rows } = await db.from("auto_previews").select("version,status,error,cost_usd,qc").eq("project_id", projectId);
   if (!rows?.length || rows.some((r) => r.status === "queued" || r.status === "building")) return;
   const allOk = rows.every((r) => r.status === "ready");
   const { data: claimed } = await db.from("projects").update({ auto_status: allOk ? "sending" : "failed" }).eq("id", projectId).eq("auto_status", "building").select("*").maybeSingle();
@@ -639,6 +759,7 @@ async function finalize(projectId: string) {
       linkB: brand === "swiftsite" ? undefined : viewB,
       pages: "Home",
       auto: true,
+      note: rows.some((r) => r.qc?.photos?.made?.length) ? "Some photos in this concept are samples. We'll swap in your own before we go live." : undefined,
     }),
   });
   const out = await r.json().catch(() => ({}));
@@ -688,7 +809,7 @@ Deno.serve(async (req) => {
         return json(await actionStatus(b));
       case "has_key": {
         await requireSecret(b.secret);
-        return json({ ok: true, hasKey: !!(await anthropicKey()) });
+        return json({ ok: true, hasKey: !!(await anthropicKey()), hasImageKey: !!Deno.env.get("OPENAI_API_KEY") });
       }
       default:
         return json({ error: "unknown action" }, 400);

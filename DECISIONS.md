@@ -2,6 +2,7 @@
 
 新的放最上面。格式：`- YYYY-MM-DD：決定內容（為什麼）`。資料來源：roadmap.md、AGENTS.md 與 git commit 訊息。
 
+- 2026-12-24：預覽引擎接 OpenAI 生圖（Sony：圖都喜歡用 ChatGPT 生）。客人沒有兩張夠大的照片（1100px 以上）才生，每版最多 3 張；不生店面、員工、招牌、before/after、餐點、醫療成果。生完由 Claude 看圖，不合格重生一次。沒有 key 或失敗就照舊用大字 hero，不影響寄出。key 放 Supabase secret `OPENAI_API_KEY`。
 - 2026-12-24：preview 手機版的倒數和按鈕移到螢幕底部一條，按鈕在右邊（Sony：原本擠在上面很難看）。SwiftSite 同步。cookie 橫幅在 /preview 手機版改到上方，不蓋住按鈕。
 - 2026-12-24：正式預覽引擎（auto-preview）升級：hero 和 footer 要有設計感、不能像模板；模糊舊圖不放大（圖片附真實尺寸）；別家機構的 logo 太小就改用文字，不重畫；沒有 logo 檔時不准自己畫圖案；手機 header 只放圓形電話按鈕（Sony 看 Arbor Body Shop 測試後的意見）。同時修掉 Wix 圖片網址讀壞、header 裡的 logo 抓不到。模型換成 claude-sonnet-5-6，並讓它看得到客人的照片。
 - 2026-12-24：所有表單加 Turnstile（只驗證送出，不擋爬蟲；密鑰在 Cloudflare Worker `human-check`）。可疑 lead 標 `held`：不寄確認信、不做 AI preview，Sony 收到「疑似垃圾」信，按信裡的按鈕（/hold/…）才開始。SwiftSite 表單共用同一套（client-journey）。
