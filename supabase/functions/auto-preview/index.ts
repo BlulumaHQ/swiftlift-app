@@ -207,11 +207,19 @@ medical or dental results, dishes or products presented as what they sell, award
 
 type Made = { src: string; alt: string; w: number; h: number };
 type Plan = { business: string; photos: { alt: string; prompt: string }[] };
-const jsonIn = (t: string) => {
-  const from = t.indexOf("{"), to = t.lastIndexOf("}");
-  if (from < 0 || to < from) throw new Error(`no JSON in the answer (${t.length} characters)`);
-  return JSON.parse(t.slice(from, to + 1));
-};
+// The answers are plain labelled lines, not JSON: one stray quote mark in a photo description used to lose all the photos.
+export function readPlan(t: string, want: number): Plan {
+  const business = (t.match(/^BUSINESS:[ \t]*(.+)$/m)?.[1] || "").trim();
+  const photos = [...t.matchAll(/^ALT:[ \t]*(.+)\s*^PROMPT:[ \t]*([\s\S]*?)(?=^ALT:|^BUSINESS:|$(?![\s\S]))/gm)].map((m) => ({ alt: m[1].trim(), prompt: m[2].trim() })).filter((p) => p.prompt.length > 40);
+  if (!business && !photos.length) throw new Error(`photo plan not readable (${t.length} characters)`);
+  if (photos.length < want) console.warn("fewer photos planned than asked", photos.length, want);
+  return { business, photos: photos.slice(0, want) };
+}
+export function readRejects(t: string, count: number): number[] {
+  const line = t.match(/^REJECT:[ \t]*(.*)$/m)?.[1];
+  if (line === undefined) return Array.from({ length: count }, (_, i) => i); // no clear answer: don't use the photos
+  return [...line.matchAll(/\d+/g)].map((m) => Number(m[0])).filter((n) => n < count);
+}
 
 async function ask(content: unknown[], max: number): Promise<{ text: string; cost: number }> {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -233,9 +241,12 @@ const HERO_SIZE = (i: Pic) => i.w >= 1100 && i.h >= 600;
 async function planPhotos(s: Scraped, pics: Pic[], v: string): Promise<{ plan: Plan; cost: number }> {
   const big = pics.filter((i) => i.src !== s.logo && HERO_SIZE(i)).length;
   const want = big >= 2 ? 0 : 3 - big;
-  const out = await ask([{ type: "text", text: `You are art director for a small-business website redesign (design ${v}). Return only JSON:
-{"business":"the business's real name, normal capitals, no slogan or city","photos":[{"alt":"plain description, under 12 words","prompt":""}]}
-Give exactly ${want} photos${want ? "; the first is the hero" : " (empty list)"}.
+  const out = await ask([{ type: "text", text: `You are art director for a small-business website redesign (design ${v}). Answer only with these lines, no other text or formatting:
+BUSINESS: the business's real name, normal capitals, no slogan or city
+ALT: plain description of the photo, under 12 words
+PROMPT: the photo prompt, on one line
+(repeat ALT and PROMPT for each photo)
+Give exactly ${want} photos${want ? "; the first is the hero" : ": only the BUSINESS line"}.
 
 Each prompt describes one realistic landscape photograph in 60 to 110 words: subject, setting, real light, lens, and what stays empty.
 - Hero: main subject in the right half, the left 45% calm and uncluttered for a headline. The others: a different subject and distance, no empty side needed.
@@ -247,9 +258,7 @@ ${PHOTO_RULES}
 SITE TITLE: ${s.title}
 DESCRIPTION: ${s.description}
 ${s.text.slice(0, 3000)}` }], 6000);
-  const plan = jsonIn(out.text) as Plan;
-  plan.photos = (plan.photos || []).slice(0, want);
-  return { plan, cost: out.cost };
+  return { plan: readPlan(out.text, want), cost: out.cost };
 }
 
 async function drawPhoto(key: string, prompt: string, path: string): Promise<{ url: string; cost: number }> {
@@ -271,9 +280,9 @@ async function drawPhoto(key: string, prompt: string, path: string): Promise<{ u
 async function badPhotos(made: Made[]): Promise<{ bad: number[]; cost: number }> {
   const out = await ask([
     ...made.flatMap((m, i) => [{ type: "text", text: `PHOTO ${i}` }, { type: "image", source: { type: "url", url: m.src } }]),
-    { type: "text", text: `These AI photos are for a real business's website. Reject one if it has readable or garbled text, a logo or brand badge, wrong hands, fingers, limbs or faces, impossible objects or tool use, or anything on this list.\n${PHOTO_RULES}\nReturn only JSON: {"reject":[{"photo":0,"why":""}]}` },
+    { type: "text", text: `These AI photos are for a real business's website. Reject one if it has readable or garbled text, a logo or brand badge, wrong hands, fingers, limbs or faces, impossible objects or tool use, or anything on this list.\n${PHOTO_RULES}\nSay in one short line per photo what you checked, then finish with one line: REJECT: the numbers of the photos to reject, separated by commas, or REJECT: none` },
   ], 4000);
-  return { bad: (jsonIn(out.text).reject || []).map((x: { photo: number }) => Number(x.photo)), cost: out.cost };
+  return { bad: readRejects(out.text, made.length), cost: out.cost };
 }
 
 async function newPhotos(plan: Plan, folder: string, began: number): Promise<{ made: Made[]; cost: number; note: string }> {
@@ -440,7 +449,7 @@ async function actionBuild(b: Record<string, any>) {
     const canSee = (u?: string | null) => !!u && !/\.(svg|avif|ico)(\?|$)/i.test(u);
     const pictures = [
       ...(canSee(s.logo) ? [{ label: "THEIR LOGO:", url: s.logo! }] : []),
-      ...okImages.filter((i) => canSee(i.src) && i.src !== s.logo && i.w >= 400).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 8).map((i) => ({ label: `PHOTO ${i.src} (${i.w}×${i.h}px)${extra.made.some((m) => m.src === i.src) ? " NEW, made for this design: use it large, the first one in the hero. Don't caption it as their shop, team or work." : ""}`, url: i.src })),
+      ...okImages.filter((i) => canSee(i.src) && i.src !== s.logo && i.w >= 400).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 8).map((i) => ({ label: `PHOTO ${i.src} (${i.w}×${i.h}px)${extra.made.some((m) => m.src === i.src) ? " NEW, made for this design: use it large, the first one in the hero. Its left 45% is empty on purpose: the headline stays inside that part (max-width about 45vw, smaller type if needed) and never runs over hands, tools or the subject. On phones put the words above or below the photo, not on the subject. Don't caption it as their shop, team or work." : ""}`, url: i.src })),
     ];
     const out = await claude(systemPrompt(brand), userPrompt(s, okImages, p.business_name || "", style), pictures, WATCH_SECONDS - 25 - (Date.now() - began) / 1000);
     const html = finishHtml(out.html);
