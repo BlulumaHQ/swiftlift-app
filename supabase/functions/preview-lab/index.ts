@@ -13,7 +13,7 @@ const SELF = `${BASE}/functions/v1/preview-lab`;
 const db = createClient(BASE, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const DESIGN = "claude-opus-5-6"; // idea + page
 const JUDGE = "claude-sonnet-5-6"; // looks at the screenshots
-const MAX_FIX = 2;
+const MAX_FIX = 3;
 const EXAMPLE = "https://raw.githubusercontent.com/BlulumaHQ/swiftlift-app/main/lab-pages/mainland.html"; // hand-made, the owner gave it 9 of 10
 const BUCKET = `${BASE}/storage/v1/object/public/preview-assets`;
 
