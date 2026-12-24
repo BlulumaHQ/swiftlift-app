@@ -12,7 +12,7 @@ import genesB from "@/assets/portfolio-genes-b.webp";
 import a57B from "@/assets/portfolio-architect57-b.webp";
 import phoenixB from "@/assets/portfolio-phoenix-remodel-b.webp";
 import presoteaB from "@/assets/portfolio-presotea-b.webp";
-import studio21B from "@/assets/portfolio-studio21-b.webp";
+import oneParkB from "@/assets/portfolio-one-park-b.webp";
 
 // Space above the hero (fixed header + offset): 60px on phones, 88px from lg (measured).
 export const SL_HERO_H =
@@ -58,7 +58,7 @@ const CARDS = [
   { src: a57B, x: -34, y: 18, r: -11, z: -60 },
   { src: phoenixB, x: 30, y: 26, r: 9, z: -40 },
   { src: presoteaB, x: -18, y: 2, r: -5, z: -10 },
-  { src: studio21B, x: 22, y: 6, r: 5, z: 20 },
+  { src: oneParkB, x: 22, y: 6, r: 5, z: 20 },
   { src: genesB, x: 0, y: -6, r: -1, z: 60 },
 ];
 

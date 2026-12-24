@@ -11,6 +11,7 @@ import Footer from "@/components/Footer";
 import Preloader from "@/components/Preloader";
 import Portfolio from "@/components/Portfolio";
 import { ScrollShot } from "@/components/ScrollShot";
+import { useShots } from "@/lib/cmsPortfolio";
 import { SwiftLiftHero } from "@/components/SwiftLiftHero";
 import a57Before from "@/assets/portfolio-architect57-before.webp";
 import a57After from "@/assets/portfolio-architect57-b.webp";
@@ -599,29 +600,36 @@ const BA_CASES = [
     key: "kchen",
     name: "K. Chen Construction",
     before: beforeKchen,
-    after: `${CMS_SHOTS}/kchenconstruction/live-netlify-full.jpg?v=1794399032723`,
+    slug: "kchenconstruction-b",
+    after: `${CMS_SHOTS}/_refresh/3aeecb33-9940-4e8f-b94f-d523d4ea2a6b/1798072407491/full.webp`,
     url: "https://kchencm.com/",
   },
   {
     key: "littlemountain",
     name: "Little Mountain Dental",
     before: beforeLittleMountain,
-    after: `${CMS_SHOTS}/littlemountaindental/live-netlify-full.jpg?v=1794399221721`,
+    slug: "littlemountaindental",
+    after: `${CMS_SHOTS}/_refresh/b6b8a182-5171-440d-b41f-f563e590f65f/1798105592636/full.webp`,
     url: "https://littlemountaindental.ca/",
   },
   {
     key: "architect57",
     name: "Architect 57",
     before: a57Before,
+    slug: "",
     after: a57After,
     url: "https://architect57.com/",
   },
 ];
 
+const BA_SLUGS = BA_CASES.map((c) => c.slug).filter(Boolean);
+
 const BeforeAfter = () => {
   const { lang } = useLanguage();
   const [active, setActive] = useState(0);
+  const shots = useShots(BA_SLUGS);
   const c = BA_CASES[active];
+  const after = shots[c.slug] || c.after;
   return (
     <section className="bg-[hsl(var(--ink))] px-6 py-20 text-white md:py-24">
       <div className="mx-auto max-w-6xl">
@@ -653,7 +661,7 @@ const BeforeAfter = () => {
             <ArrowRight size={26} strokeWidth={2.8} />
           </div>
           <a key={`${c.key}-after`} href={c.url} target="_blank" rel="noopener noreferrer" className="ss-shot-card relative block w-full min-w-0 flex-1 overflow-hidden rounded-2xl outline outline-[3px] outline-offset-4 outline-[#8B5CF6] focus-visible:outline-[hsl(var(--highlight))]">
-            <ScrollShot src={c.after} alt={lang === "en" ? `${c.name} website after the SwiftLift facelift` : `${c.name} 改版後的網站`} wide />
+            <ScrollShot src={after} alt={lang === "en" ? `${c.name} website after the SwiftLift facelift` : `${c.name} 改版後的網站`} wide />
             <ShotTag after lang={lang} className="left-4 top-4" />
           </a>
         </div>

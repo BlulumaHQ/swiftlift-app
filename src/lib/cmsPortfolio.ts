@@ -99,3 +99,18 @@ export function useCmsPortfolio() {
     },
   });
 }
+
+/** Current full-page screenshots by CMS slug, so hard-coded case examples follow the live websites. */
+export function useShots(slugs: string[]) {
+  const { data } = useQuery({
+    queryKey: ["cms-shots", ...slugs],
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    queryFn: async () => {
+      const { data, error } = await cms.from("portfolio_feed").select("slug,homepage_full_url").in("slug", slugs);
+      if (error) throw error;
+      return Object.fromEntries((data ?? []).map((r) => [r.slug as string, r.homepage_full_url as string | null]));
+    },
+  });
+  return data ?? {};
+}

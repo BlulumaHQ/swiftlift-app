@@ -9,8 +9,6 @@ import { INDUSTRY_PAGES, industryBySlug, type CaseKey } from "@/lib/industryCont
 
 import dentalA from "@/assets/portfolio-friendly-dental-a.webp";
 import dentalB from "@/assets/portfolio-friendly-dental-b.webp";
-import westsideA from "@/assets/portfolio-westside-medical-a.webp";
-import westsideB from "@/assets/portfolio-westside-medical-b.webp";
 import phoenixA from "@/assets/portfolio-phoenix-remodel-a.webp";
 import phoenixB from "@/assets/portfolio-phoenix-remodel-b.webp";
 import architect57Before from "@/assets/portfolio-architect57-before.webp";
@@ -21,15 +19,13 @@ import genesA from "@/assets/portfolio-genes-a.webp";
 import genesB from "@/assets/portfolio-genes-b.webp";
 import presoteaA from "@/assets/portfolio-presotea-a.webp";
 import presoteaB from "@/assets/portfolio-presotea-b.webp";
-import studio21A from "@/assets/portfolio-studio21-a.webp";
-import studio21B from "@/assets/portfolio-studio21-b.webp";
-import stylesA from "@/assets/portfolio-styles-hair-a.webp";
-import stylesB from "@/assets/portfolio-styles-hair-b.webp";
 import oneParkA from "@/assets/portfolio-one-park-a.webp";
 import oneParkB from "@/assets/portfolio-one-park-b.webp";
 import artsBefore from "@/assets/portfolio-arts-before.webp";
 import artsA from "@/assets/portfolio-arts-a-v2.webp";
 import artsB from "@/assets/portfolio-arts-b-v2.webp";
+
+const CMS_SHOTS = "https://uzdjwpkgldzhnoxjeyrw.supabase.co/storage/v1/object/public/content-images/b237218e-d944-4af0-87b2-09379102e53e/portfolio";
 
 interface CaseData {
   company: string;
@@ -37,7 +33,7 @@ interface CaseData {
   summary: string;
   before?: string;
   imageA: string;
-  imageB: string;
+  imageB: string; // "" = only one version is public
   previewA: string;
   previewB: string; // "" = no public version, the link is hidden
   testimonial?: { quote: string; author: string };
@@ -63,10 +59,10 @@ const CASES: Record<CaseKey, CaseData> = {
     company: "Westside Medical Associates",
     industry: "Medical",
     summary: "Professional healthcare presentation with better structure and more trustworthy messaging.",
-    imageA: westsideA,
-    imageB: westsideB,
-    previewA: "https://westside-medical-associates-a.netlify.app/",
-    previewB: "https://westside-medical-associates-b.netlify.app/",
+    imageA: `${CMS_SHOTS}/westsidemedicalassociates/main-netlify-full.jpg?v=1795578951859`,
+    imageB: "",
+    previewA: "https://westsidemedicalassociates-a.netlify.app/",
+    previewB: "",
   },
   phoenixRemodel: {
     company: "Phoenix Remodel",
@@ -74,8 +70,8 @@ const CASES: Record<CaseKey, CaseData> = {
     summary: "Contractor website redesign with clearer service hierarchy and stronger lead intent.",
     imageA: phoenixA,
     imageB: phoenixB,
-    previewA: "https://phoenix-remodel-a.netlify.app/",
-    previewB: "https://phoenix-remodel-b.netlify.app/",
+    previewA: "https://phoenixremodel-a.netlify.app/",
+    previewB: "https://phoenixremodel-b.netlify.app/",
   },
   architect57: {
     company: "Architect57",
@@ -84,8 +80,8 @@ const CASES: Record<CaseKey, CaseData> = {
     before: architect57Before,
     imageA: architect57A,
     imageB: architect57B,
-    previewA: "https://architect-57-a.netlify.app/",
-    previewB: "https://architect-57-b.netlify.app/",
+    previewA: "https://architect57-a.netlify.app/",
+    previewB: "https://architect57-b.netlify.app/",
     testimonial: {
       quote:
         "The preview process made it very easy to compare two different directions side by side. Version B gave us a stronger overall presentation and a more compelling first impression.",
@@ -99,8 +95,8 @@ const CASES: Record<CaseKey, CaseData> = {
     before: genesBefore,
     imageA: genesA,
     imageB: genesB,
-    previewA: "https://genes-sausage-a.netlify.app/",
-    previewB: "https://genes-sausage-b.netlify.app/",
+    previewA: "https://genessausage-a.netlify.app/",
+    previewB: "https://genessausage-b.netlify.app/",
     testimonial: {
       quote:
         "SwiftLift gave us two real website versions to compare, which made the decision process much easier. The new design feels much more polished, organized, and professional.",
@@ -117,22 +113,22 @@ const CASES: Record<CaseKey, CaseData> = {
     previewB: "https://presotea-b.netlify.app/",
   },
   studio21: {
-    company: "Studio 21 Salon Spa",
+    company: "Studio 27 Salon & Spa (concept)",
     industry: "Salon & Spa",
     summary: "Beauty-focused redesign with cleaner service presentation and more premium visual balance.",
-    imageA: studio21A,
-    imageB: studio21B,
-    previewA: "https://studio-21-salon-spa-a.netlify.app/",
-    previewB: "https://studio-21-salon-spa-b.netlify.app/",
+    imageA: `${CMS_SHOTS}/studio27salonspa/main-netlify-full.jpg?v=1795579079223`,
+    imageB: "",
+    previewA: "https://studio27salonspa-a.netlify.app/",
+    previewB: "",
   },
   stylesHair: {
-    company: "Styles Hair Salon",
+    company: "Sydnie Hair Salon (concept)",
     industry: "Hair Salon",
     summary: "Service-based salon redesign built for cleaner browsing and better appointment intent.",
-    imageA: stylesA,
-    imageB: stylesB,
-    previewA: "https://styles-hair-salon-a.netlify.app/",
-    previewB: "https://styles-hair-salon-b.netlify.app/",
+    imageA: `${CMS_SHOTS}/_refresh/500c2fc8-e1dc-4790-a478-03b0764a7d16/1797904415938/full.webp`,
+    imageB: "",
+    previewA: "https://sydniehairsalon-a.netlify.app/",
+    previewB: "",
   },
   onePark: {
     company: "One Park Home",
@@ -150,8 +146,8 @@ const CASES: Record<CaseKey, CaseData> = {
     before: artsBefore,
     imageA: artsA,
     imageB: artsB,
-    previewA: "https://arts-automotive-a.netlify.app/",
-    previewB: "https://arts-automotive-b.netlify.app/",
+    previewA: "https://artsautomotive-a.netlify.app/",
+    previewB: "https://artsautomotive-b.netlify.app/",
     testimonial: {
       quote:
         "SwiftLift helped us compare two different website directions before making a decision. The updated version feels much more professional, easier to navigate, and better structured for customers who need information fast.",
@@ -271,8 +267,8 @@ const IndustryContent = () => {
               const c = CASES[key];
               const shots = [
                 ...(c.before ? [{ label: "Before", src: c.before, href: undefined as string | undefined }] : []),
-                { label: "A · Classic Facelift", src: c.imageA, href: c.previewA },
-                { label: "B · Growth Facelift", src: c.imageB, href: c.previewB },
+                { label: c.imageB ? "A · Classic Facelift" : "Homepage", src: c.imageA, href: c.previewA },
+                ...(c.imageB ? [{ label: "B · Growth Facelift", src: c.imageB, href: c.previewB }] : []),
               ];
               return (
                 <article key={key}>
@@ -281,10 +277,10 @@ const IndustryContent = () => {
                     <span className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: accent }}>{c.industry}</span>
                   </div>
                   <p className="text-base text-muted-foreground mb-6 max-w-3xl">{c.summary}</p>
-                  <div className={`grid gap-5 ${shots.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+                  <div className={`grid gap-5 ${shots.length === 3 ? "md:grid-cols-3" : shots.length === 2 ? "md:grid-cols-2" : ""}`}>
                     {shots.map((s) => (
                       <figure key={s.label} className="rounded-2xl overflow-hidden border border-border bg-card">
-                        <img src={s.src} alt={`${c.company} website — ${s.label}`} className="w-full h-auto object-cover" loading="lazy" />
+                        <img src={s.src} alt={`${c.company} website — ${s.label}`} className={`w-full object-cover object-top ${shots.length === 1 ? "aspect-[16/10]" : "aspect-[4/5]"}`} loading="lazy" />
                         <figcaption className="flex items-center justify-between px-4 py-3 text-sm">
                           <span className="font-bold text-foreground">{s.label}</span>
                           {s.href && (
