@@ -33,8 +33,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.set_preview_slug() FROM PUBLIC, anon, authenticated;
 
-DROP TRIGGER IF EXISTS projects_preview_slug ON public.projects;
-CREATE TRIGGER projects_preview_slug BEFORE INSERT OR UPDATE ON public.projects
+CREATE OR REPLACE TRIGGER projects_preview_slug BEFORE INSERT OR UPDATE ON public.projects
   FOR EACH ROW EXECUTE FUNCTION public.set_preview_slug();
 
 -- Previews already sent get a short link too; their old links keep working.
@@ -44,6 +43,3 @@ UPDATE public.projects SET preview_slug = NULL WHERE preview_a_url IS NOT NULL A
 -- /client-upgrades only showed the project code, and hides that line without it.
 REVOKE SELECT ON public.projects FROM anon, authenticated;
 REVOKE SELECT (id, project_code) ON public.projects FROM anon, authenticated;
-DROP POLICY IF EXISTS "anon read project code" ON public.projects;
-DROP POLICY IF EXISTS "Allow anon select" ON public.projects;
-DROP POLICY IF EXISTS "Allow authenticated select" ON public.projects;
