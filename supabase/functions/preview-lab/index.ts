@@ -21,33 +21,6 @@ type Used = { model: string; inTok: number; outTok: number };
 const txt = (text: string): Block => ({ type: "text", text });
 const imgUrl = (url: string): Block => ({ type: "image", source: { type: "url", url } });
 
-// A full page is too tall for the model to read, so cut it into screens.
-let magick: Promise<void> | null = null;
-async function tiles(label: string, d: string, step: number, max: number): Promise<Block[]> {
-  magick ??= Deno.readFile(new URL("magick.wasm", import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.30"))).then((b) => initializeImageMagick(b));
-  await magick;
-  const bytes = Uint8Array.from(atob(d.split(",")[1]), (c) => c.charCodeAt(0));
-  const out: Block[] = [];
-  ImageMagick.read(bytes, (img) => {
-    const n = Math.min(max, Math.ceil(img.height / step));
-    for (let i = 0; i < n; i++) {
-      const h = Math.min(step, img.height - i * step);
-      if (h < 80) break;
-      img.clone((c) => {
-        c.crop(new MagickGeometry(0, i * step, img.width, h));
-        c.resetPage();
-        c.quality = 78;
-        c.write(MagickFormat.Jpeg, (o) => {
-          let t = "";
-          for (let k = 0; k < o.length; k += 32768) t += String.fromCharCode(...o.subarray(k, k + 32768));
-          out.push(txt(`${label}, screen ${i + 1} from the top`), { type: "image", source: { type: "base64", media_type: "image/jpeg", data: btoa(t) } });
-        });
-      });
-    }
-  });
-  return out;
-}
-
 async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350) {
   const until = Date.now() + seconds * 1000;
   const key = Deno.env.get("ANTHROPIC_API_KEY") || (await cfg("anthropic_api_key"));
@@ -86,50 +59,6 @@ async function screens(label: string, url: string, strategy: "desktop" | "mobile
     if (d?.urls?.length) return d.urls.flatMap((u: string, k: number) => [txt(`${label}, screen ${k + 1} from the top`), imgUrl(u)]);
   }
   return [];
-}
-
-async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350) {
-  const until = Date.now() + seconds * 1000;
-  const key = Deno.env.get("ANTHROPIC_API_KEY") || (await cfg("anthropic_api_key"));
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": key!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model, max_tokens: max, stream: true, output_config: { effort }, system, messages: [{ role: "user", content }] }),
-    signal: AbortSignal.timeout(375000),
-  });
-  if (!r.ok) throw new Error(`${model} ${r.status}: ${(await r.text()).slice(0, 400)}`);
-  let text = "", inTok = 0, outTok = 0, stop = "", buf = "";
-  for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
-    buf += part;
-    const lines = buf.split("\n");
-    buf = lines.pop()!;
-    for (const l of lines) {
-      if (!l.startsWith("data: ")) continue;
-      const e = JSON.parse(l.slice(6));
-      if (e.type === "message_start") inTok = e.message.usage.input_tokens;
-      if (e.type === "content_block_delta" && e.delta.type === "text_delta") text += e.delta.text;
-      if (e.type === "message_delta") { outTok = e.usage.output_tokens; stop = e.delta.stop_reason; }
-      if (e.type === "error") throw new Error(JSON.stringify(e.error));
-    }
-    if (Date.now() > until) { stop = "time"; outTok ||= Math.round(text.length / 3); break; }
-  }
-  return { text, inTok, outTok, stop, model };
-}
-const asJson = (t: string) => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
-
-// Full-page picture of any public page, taken by Google PageSpeed (free, key already in app_config).
-async function shot(url: string, strategy: "desktop" | "mobile"): Promise<string | null> {
-  const key = await cfg("pagespeed_api_key");
-  for (let i = 0; i < 2; i++) {
-    try {
-      const r = await fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?category=performance&strategy=${strategy}&key=${key}&url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(80000) });
-      const d = (await r.json())?.lighthouseResult?.fullPageScreenshot?.screenshot?.data;
-      if (d) return d;
-    } catch (e) {
-      console.error("[lab] shot", strategy, e);
-    }
-  }
-  return null;
 }
 
 const CRAFT = `CRAFT RULES (a page that breaks one is rejected)
