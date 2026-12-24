@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from "react"
 import { useSearchParams, Link } from "react-router-dom";
 import { PRICING, formatPrice } from "@/lib/pricing";
 import PriceBuilder from "@/components/PriceBuilder";
+import NeedPicker from "@/components/NeedPicker";
+import { useQuote } from "@/lib/quoteStore";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
 import { translations, t } from "@/lib/translations";
 import Header from "@/components/Header";
@@ -200,6 +202,7 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [submittedClientId, setSubmittedClientId] = useState("");
   const [submitError, setSubmitError] = useState("");
+  const quote = useQuote();
 
   // Both intake forms now sit in white cards (hero and final CTA), so always use the light styling.
   const isDark = false;
@@ -268,6 +271,10 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
     const businessName = fd.get("businessName") as string;
     const websiteYouLike = fd.get("websiteYouLike") as string;
     const timeline = fd.get("timeline") as string;
+    const details = [
+      websiteYouLike && `Inspiration: ${websiteYouLike}`,
+      quote && `Price builder: ${quote.summary}`,
+    ].filter(Boolean).join(" | ");
 
     setShowProcessing(true);
     const processingSteps = [0, 1, 2];
@@ -286,7 +293,7 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
         company_name: businessName,
         website_url: url,
         timeline: timeline || null,
-        notes: websiteYouLike ? `Inspiration: ${websiteYouLike}` : null,
+        notes: details || null,
         source_app: "landing_page",
       };
 
@@ -330,7 +337,7 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
             client_email: email,
             website: url,
             service: timeline ? `Timeline: ${timeline}` : "Preview Request",
-            message: websiteYouLike ? `Inspiration: ${websiteYouLike}` : "",
+            message: details,
             form_type: "preview",
           },
         });
@@ -393,6 +400,12 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
   if (step === 1) {
     return (
       <form onSubmit={handleStep1} className="w-full">
+        {quote && (
+          <p className="mb-4 rounded-xl bg-[hsl(var(--highlight)/0.35)] px-4 py-3 text-sm font-semibold text-foreground">
+            {lang === "en" ? "Your pick: " : "您選的："}{quote.version === "launch-ready" ? "Growth Facelift" : "Classic Facelift"} · ${quote.oneTime.toLocaleString("en-US")} USD
+            <span className="font-normal text-foreground/75">{lang === "en" ? ". You still get both previews, and pay only if you love one." : "。兩個預覽都會給您，喜歡才付款。"}</span>
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-xs font-semibold text-muted-foreground">
             {lang === "en" ? "Your website" : "您的網站"}
@@ -852,6 +865,9 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
         </div>
       </section>
 
+      {/* ═══ 1b. WHAT DO YOU NEED? (presets the price builder) ═══ */}
+      <NeedPicker lang={lang} />
+
       {/* ═══ 2. BEFORE → AFTER ═══ */}
       <BeforeAfter />
 
@@ -963,6 +979,8 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
           </div>
           <GuaranteeBadge lang={lang} className="mt-6" />
 
+          <PriceBuilder lang={lang} onCta={scrollToForm} />
+
           {/* Hosting */}
           <div className="mt-16 rounded-[28px] border border-border bg-white px-6 py-10 md:mt-20 md:px-10 md:py-12">
             <h3 className="text-center font-display text-[1.9rem] font-black md:text-[2.2rem]">
@@ -1012,7 +1030,7 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
           </div>
 
           {/* Quick Fix — fix an existing site on any platform */}
-          <div className="mt-10 rounded-[28px] border border-border bg-[hsl(var(--highlight)/0.18)] px-6 py-10 md:px-10 md:py-12">
+          <div id="quick-fix" className="mt-10 scroll-mt-24 rounded-[28px] border border-border bg-[hsl(var(--highlight)/0.18)] px-6 py-10 md:px-10 md:py-12">
             <p className="text-center font-display text-xs font-extrabold italic tracking-[0.08em] text-muted-foreground">{lang === "en" ? "NOT READY FOR A NEW SITE?" : "還不想換新網站？"}</p>
             <h3 className="mt-2 text-center font-display text-[1.9rem] font-black md:text-[2.2rem]">
               {lang === "en" ? <>Website Quick Fix — <span className="italic text-[hsl(var(--accent-purple))]">$99 USD</span></> : <>網站快修 Quick Fix — <span className="italic text-[hsl(var(--accent-purple))]">$99 USD</span></>}
@@ -1050,8 +1068,6 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
               </a>
             </div>
           </div>
-
-          <PriceBuilder lang={lang} onCta={scrollToForm} />
         </div>
       </section>
 

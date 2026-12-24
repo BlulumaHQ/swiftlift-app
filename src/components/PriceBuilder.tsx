@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Minus, Plus } from "lucide-react";
 import { PRICING } from "@/lib/pricing";
+import { setQuote, useWantedVersion } from "@/lib/quoteStore";
 
 /**
  * "Build your price" configurator: pick a version, add pages and extras, choose hosting.
@@ -40,6 +41,14 @@ export default function PriceBuilder({ lang, onCta }: { lang: Lang; onCta: () =>
   const [pages, setPages] = useState(0);
   const [extras, setExtras] = useState<Set<string>>(new Set());
   const [care, setCare] = useState(true);
+  const wanted = useWantedVersion();
+  const touched = useRef(false);
+
+  useEffect(() => {
+    if (!wanted) return;
+    touched.current = true;
+    setVersion(wanted.version);
+  }, [wanted]);
 
   const toggle = (key: string) =>
     setExtras((prev) => {
@@ -54,6 +63,21 @@ export default function PriceBuilder({ lang, onCta }: { lang: Lang; onCta: () =>
     return base + pages * PAGE_PRICE + add;
   }, [version, pages, extras]);
 
+  // Only a visitor who actually chose something gets a pick attached to the lead.
+  useEffect(() => {
+    if (!touched.current) return;
+    const parts = [
+      version === "launch-ready" ? "Growth Facelift" : "Classic Facelift",
+      ...(pages ? [`${pages} extra page${pages > 1 ? "s" : ""}`] : []),
+      ...EXTRAS.filter((e) => extras.has(e.key)).map((e) => e.en),
+    ];
+    setQuote({
+      version,
+      oneTime,
+      summary: `${parts.join(", ")} · US$${oneTime} one-time · ${care ? `Care Plan US$${CARE_PLAN}/yr` : "Free Hosting"}`,
+    });
+  }, [version, pages, extras, care, oneTime, wanted]);
+
   const label = "font-display text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground";
   const chip = (on: boolean) =>
     `flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 text-left text-[0.95rem] font-semibold transition-colors ${
@@ -66,7 +90,7 @@ export default function PriceBuilder({ lang, onCta }: { lang: Lang; onCta: () =>
   );
 
   return (
-    <div id="price-builder" className="mt-16 rounded-[28px] border border-border bg-white px-5 py-10 md:mt-20 md:px-10 md:py-12">
+    <div id="price-builder" onClickCapture={() => { touched.current = true; }} className="mt-16 scroll-mt-24 rounded-[28px] border border-border bg-white px-5 py-10 md:mt-20 md:px-10 md:py-12">
       <h3 className="text-center font-display text-[1.9rem] font-black md:text-[2.2rem]">
         {en ? "Build Your Price" : "算算您的價格"}
       </h3>
