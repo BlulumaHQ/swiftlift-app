@@ -2,6 +2,7 @@
 
 新的放最上面。格式：`- YYYY-MM-DD：決定內容（為什麼）`。資料來源：roadmap.md、AGENTS.md 與 git commit 訊息。
 
+- 2026-12-24：SwiftLift preview 統一開放 72 小時（原本後端是 48 小時，網站和條款寫 72）；提醒信改成關閉前 24 小時寄。SwiftSite 維持 2 天（Sony 核准）。
 - 2026-12-23：首頁加「What do you need?」三選一，直接帶到已選好方案的 Build Your Price；報價器從價格區最底下移到方案卡正下方，選擇會跟著 lead 一起送出（Sony 核准：先看到價格，再留資料）。
 - 2026-12-23：每頁靜態 HTML 都帶完整正文（build 時用真正的 React 頁面產生），不跑 JavaScript 的 AI 爬蟲也讀得到；原本 16 頁都是 0 字。上線檢查加「爬蟲讀得到正文」，讀不到就是紅燈。（Sony 要求自己公司網站不能漏）
 - 2026-12-14：首頁 hero 改用 Hero工廠 H07 重做，依裝置調整大小。

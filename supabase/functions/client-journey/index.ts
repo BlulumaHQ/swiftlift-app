@@ -250,7 +250,7 @@ async function actionSend(b: Record<string, any>, dryRun = false) {
       preview_b_image: b.imgB || null,
       status: project?.paid_at ? project.status : "previews_sent",
       previews_sent_at: new Date().toISOString(),
-      preview_expires_at: inHours(NO_REPLY_HOURS),
+      preview_expires_at: inHours(noReplyHours(brand)),
       replied_at: null,
       reopened_at: null,
       final_sent_at: null,
@@ -373,11 +373,12 @@ async function actionIngestLead(b: Record<string, any>) {
 }
 
 // ---------------- preview access rules ----------------
-// No reply: open 48h (reminder at 24h, final reminder 6h before closing, closed email at 72h).
+// No reply: SwiftLift open 72h, SwiftSite 48h (reminder 24h before closing, final reminder 6h before closing, closed email at closing).
 // Client replied but hasn't decided: open 7 days from the reply, no automatic client emails; Sony gets a heads-up 24h before.
 // Client reopened a closed preview: open 48h, Sony is told right away. Paid / in revisions: always open.
 // Sony sent a B4 check-in: open 7 days, no automatic client emails; Sony gets a heads-up 24h before.
-const NO_REPLY_HOURS = 48; // previews close 2 days after they are sent
+// SwiftLift previews close 72 hours after they are sent (matches the site FAQ and Terms); SwiftSite stays at 48.
+const noReplyHours = (brand: unknown) => (brandOf(brand as string) === "swiftsite" ? 48 : 72);
 const REPLIED_HOURS = 7 * 24;
 const REOPEN_HOURS = 48;
 const CHECKIN_HOURS = 7 * 24;
@@ -388,7 +389,7 @@ const inHours = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
 function previewOpen(p: Record<string, any>): boolean {
   if (p.paid_at || !PREVIEW_STATES.includes(p.status)) return true; // paid, in revisions, approved, live…
   if (p.status === "previews_expired") return false;
-  const exp = p.preview_expires_at ? new Date(p.preview_expires_at).getTime() : new Date(p.previews_sent_at || 0).getTime() + NO_REPLY_HOURS * 3600e3;
+  const exp = p.preview_expires_at ? new Date(p.preview_expires_at).getTime() : new Date(p.previews_sent_at || 0).getTime() + noReplyHours(p.brand) * 3600e3;
   return exp > Date.now();
 }
 
@@ -435,12 +436,12 @@ async function actionMarkReplied(b: Record<string, any>) {
 async function actionReminders() {
   const now = Date.now();
   const iso = (ms: number) => new Date(ms).toISOString();
-  const h24 = iso(now - 24 * 3600e3);
+  const in24 = iso(now + 24 * 3600e3); // the reminder says "about 24 hours" left
   const done: string[] = [];
 
   // ---- no reply yet (SwiftLift + SwiftSite) ----
   const finalAt = iso(now + FINAL_BEFORE_HOURS * 3600e3);
-  const { data: nudge } = await db.from("projects").select("*").eq("status", "previews_sent").is("paid_at", null).is("nudge_sent_at", null).lt("previews_sent_at", h24).gt("preview_expires_at", finalAt);
+  const { data: nudge } = await db.from("projects").select("*").eq("status", "previews_sent").is("paid_at", null).is("nudge_sent_at", null).lte("preview_expires_at", in24).gt("preview_expires_at", finalAt);
   for (const p of nudge ?? []) {
     try {
       await sendAndLog("nudge_24h", p.client_email, projectData(p), { projectId: p.id, leadId: p.lead_id });

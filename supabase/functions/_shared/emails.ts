@@ -340,7 +340,7 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
               `<b>Version B · Sales Focused — $${PRICE.B}</b>: everything in A, plus a conversion-focused layout, strategic call-to-action placement and trust-building sections designed to turn visitors into customers.`,
             ]) +
             hostingNote(d) +
-            p(`These concepts stay online for <b>2 days</b>. As soon as you choose one or reply, we'll keep them up for you.`) +
+            p(`These concepts stay online for <b>72 hours</b>. As soon as you choose one or reply, we'll keep them up for you.`) +
             p(`Any questions at all? Just reply — a real person on our team will get back to you.`),
         ),
       };
@@ -379,7 +379,7 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
         html: layout(
           "Your previews are closed",
           p(hi) + personal(d) +
-            p(`Your 2 homepage concepts for ${biz} were available for 2 days, so we've closed them for now.`) +
+            p(`Your 2 homepage concepts for ${biz} were available for 72 hours, so we've closed them for now.`) +
             p(`Changed your mind, or just didn't get to it yet? You can reopen them yourself with one click:`) +
             btn(previewGateUrl(d.projectId, "A", review, S), "Reopen my previews") +
             p(`If neither direction felt right, reply and tell us what you had in mind — a different style, colors, or a site you like — and we'll try a fresh approach. There's still nothing to pay until you're happy.`),
