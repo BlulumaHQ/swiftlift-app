@@ -9,7 +9,9 @@
 //   mark_replied            → admin, client replied but hasn't decided → previews stay open 7 days
 //   preview_gate / preview_reopen / preview_message → public /preview page (open → viewer with top bar, closed → reopen or message us)
 //   preview_choose          → public: SwiftLift "Choose This One" on the preview viewer → records A/B, opens the revision page
+//   release_lead            → signed link in Sony's email: a held lead is a real customer → confirm + auto-preview
 // New leads (Meta, SwiftSite form) also start auto-preview, which builds the homepage concept(s) and emails them by itself.
+// Doubtful form leads (no valid Turnstile token) are held: status "held", no email to them, no AI preview, until Sony releases them.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import {
   ADMIN_TO,
@@ -30,6 +32,7 @@ import {
   type TemplateData,
   type TemplateKey,
 } from "../_shared/emails.ts";
+import { doubtReason, holdAction, holdSig } from "../_shared/human.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -39,6 +42,7 @@ const cors = {
 const N8N_LEAD_WEBHOOK = "https://n8n-production-69d1bdd4.up.railway.app/webhook/lead?brand=SwiftLift";
 const N8N_LEAD_WEBHOOK_SS = "https://n8n-production-69d1bdd4.up.railway.app/webhook/lead?brand=SwiftSite";
 const AUTO_PREVIEW = `${Deno.env.get("SUPABASE_URL")}/functions/v1/auto-preview`;
+const WEBSITE_RE = /^(https?:\/\/)?([\p{L}\p{N}-]+\.)+(\p{L}{2,}|xn--[a-z0-9-]+)(:\d+)?([/?#].*)?$/iu;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -951,7 +955,12 @@ async function actionSwiftSiteLead(b: Record<string, any>) {
   const website = String(b.url || "").trim().slice(0, 300);
   if (!website) throw new HttpError(400, "Please enter your website");
 
-  const { data: recent } = await db.from("leads").select("id").eq("email", email).eq("source_app", "swiftsite_form").gt("created_at", new Date(Date.now() - 10 * 60e3).toISOString()).limit(1).maybeSingle();
+  const doubt = !WEBSITE_RE.test(website) ? "網站欄位不是網址" : await doubtReason("swiftsite", b.turnstile);
+
+  // Same email again within 10 minutes = double click, unless the first one was held and this one passed.
+  let dup = db.from("leads").select("id").eq("email", email).eq("source_app", "swiftsite_form").gt("created_at", new Date(Date.now() - 10 * 60e3).toISOString());
+  if (!doubt) dup = dup.neq("status", "held");
+  const { data: recent } = await dup.limit(1).maybeSingle();
   if (recent) return { ok: true, duplicate: true };
 
   const { data: lead, error } = await db
@@ -960,13 +969,23 @@ async function actionSwiftSiteLead(b: Record<string, any>) {
       client_id: `swiftsite-${crypto.randomUUID()}`,
       email,
       website_url: website,
-      status: "new",
+      status: doubt ? "held" : "new",
       source_app: "swiftsite_form",
     })
     .select("id")
     .single();
   if (error) throw error;
 
+  if (doubt) {
+    await sendEmail(ADMIN_TO, `疑似垃圾｜SwiftSite｜${website}`, adminHtml("疑似垃圾，先沒有回信、也沒有做 preview", { 原因: doubt, Email: email, Website: website }, await holdAction(await config("ingest_secret"), lead.id)));
+    return { ok: true };
+  }
+  await startSwiftSiteLead(lead.id, email, website);
+  return { ok: true };
+}
+
+async function startSwiftSiteLead(leadId: string, email: string, website: string) {
+  const lead = { id: leadId };
   // Keep the lead (and the project's brand) so the admin page shows it as SwiftSite.
   const { data: proj } = await db.from("projects").insert({ lead_id: lead.id, client_email: email, source_url: website, brand: "swiftsite", status: "new", source_app: "swiftsite_form", project_type: "redesign" }).select("id").single();
 
@@ -986,6 +1005,23 @@ async function actionSwiftSiteLead(b: Record<string, any>) {
     });
   } catch (e) {
     console.error("[client-journey] n8n sheet log failed", e);
+  }
+}
+
+// Sony pressed "this is a real customer" on /hold/<leadId>/<sig> (swiftlift.app Worker).
+async function actionReleaseLead(b: Record<string, any>) {
+  const secret = await config("ingest_secret");
+  const leadId = String(b.leadId || "");
+  if (!secret || !UUID_RE.test(leadId) || String(b.sig || "") !== (await holdSig(secret, leadId))) throw new HttpError(401, "unauthorized");
+  // Only one press can win.
+  const { data: lead } = await db.from("leads").update({ status: "new" }).eq("id", leadId).eq("status", "held").select("*").maybeSingle();
+  if (!lead) return { ok: true, already: true };
+  if (lead.source_app === "swiftsite_form") {
+    await startSwiftSiteLead(lead.id, lead.email, lead.website_url);
+  } else {
+    await sendAndLog("confirm", lead.email, { name: lead.name, business: lead.company_name, website: lead.website_url }, { leadId: lead.id });
+    const auto = await startAutoPreview({ brand: "swiftlift", leadId: lead.id, email: lead.email, name: lead.name, business: lead.company_name, website: lead.website_url, source: "landing_page" });
+    await notifyAdmin(`Released SwiftLift lead: ${lead.company_name || lead.email}`, { Email: lead.email, Website: lead.website_url, "Next step": auto });
   }
   return { ok: true };
 }
@@ -1020,6 +1056,8 @@ Deno.serve(async (req) => {
         return json(await actionReminders());
       case "swiftsite_lead":
         return json(await actionSwiftSiteLead(b));
+      case "release_lead":
+        return json(await actionReleaseLead(b));
       case "golive_get":
         return json(await actionGoLiveGet(b));
       case "golive_submit":

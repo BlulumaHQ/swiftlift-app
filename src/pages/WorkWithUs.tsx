@@ -1,3 +1,4 @@
+import Turnstile from "@/components/Turnstile";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
@@ -25,6 +26,7 @@ const WorkWithUsContent = () => {
         body: {
             _t: formLoadedAt,
             website_hp: (document.getElementById("website_hp") as HTMLInputElement | null)?.value || "",
+            turnstile: fd.get("cf-turnstile-response") || "",
           client_name: fd.get("name") as string,
           client_email: fd.get("email") as string,
           business_name: (fd.get("company") as string) || "Partner Inquiry",
@@ -326,6 +328,7 @@ const WorkWithUsContent = () => {
                 {en ? "Message" : "留言"} *
                 <textarea name="message" required rows={4} className={inputClass + " min-h-[120px] resize-none"} placeholder={en ? "Tell us about your clients and how you'd like to work together…" : "介紹一下你的客戶，以及你希望怎麼合作…"} />
               </label>
+              <Turnstile error={submitError} />
               {submitError && <p className="text-sm font-medium text-destructive">{submitError}</p>}
               <button type="submit" disabled={submitting} className="sl-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 font-display text-[1.05rem] font-extrabold disabled:opacity-60">
                 {submitting ? (en ? "Submitting…" : "提交中…") : (en ? "Apply to Partner" : "提交申請")}

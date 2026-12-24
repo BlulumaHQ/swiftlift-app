@@ -23,6 +23,28 @@ async function servePreview(projectId, v) {
   });
 }
 
+const JOURNEY = "https://czdbnlewbbwbtgjjwute.supabase.co/functions/v1/client-journey";
+
+// "This is a real customer" page, linked from Sony's 疑似垃圾 email. The button (POST) starts the work,
+// so mail scanners that open the link do nothing.
+async function holdPage(request, leadId, sig) {
+  const page = (body, status = 200) =>
+    new Response(
+      `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>疑似垃圾 lead</title><body style="font:18px/1.6 system-ui;max-width:480px;margin:15vh auto;padding:0 20px;color:#111">${body}</body></html>`,
+      { status, headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } },
+    );
+  if (request.method !== "POST")
+    return page(`<h1 style="font-size:24px">確定是真客人？</h1><p>按下後會寄確認信給對方，並開始用 AI 做 preview。</p><form method="post"><button style="font:inherit;font-weight:700;background:#337DAF;color:#fff;border:0;border-radius:10px;padding:14px 22px">是，開始做 preview</button></form>`);
+  const r = await fetch(JOURNEY, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: PUBLIC_KEY },
+    body: JSON.stringify({ action: "release_lead", leadId, sig }),
+  });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) return page("<p>沒有成功，連結可能不完整。請再按一次信裡的按鈕。</p>", 400);
+  return page(out.already ? "<p>這筆之前已經處理過了。</p>" : "<p>好，已寄確認信給對方，preview 開始做了。</p>");
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -38,6 +60,9 @@ export default {
     // Auto-generated homepage concepts: /pv/<projectId>/<A|B> (shown inside the /preview viewer).
     const pv = url.pathname.match(/^\/pv\/([0-9a-f-]{36})\/([AB])\/?$/i);
     if (pv) return servePreview(pv[1], pv[2].toUpperCase());
+
+    const hold = url.pathname.match(/^\/hold\/([0-9a-f-]{36})\/([0-9a-f]{64})\/?$/i);
+    if (hold) return holdPage(request, hold[1], hold[2].toLowerCase());
 
     const response = await env.ASSETS.fetch(request);
     if (!PLATFORM_HOST.test(host)) return response;

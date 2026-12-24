@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { render } from "../_shared/emails.ts";
+import { adminHtml, render, sendEmail } from "../_shared/emails.ts";
+import { doubtReason, holdAction } from "../_shared/human.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -178,6 +179,24 @@ function spamReason(body: Record<string, unknown>, name: unknown): string | null
   return null;
 }
 
+/** Marks the lead the page just saved as held and returns the "real customer" button for Sony's email. */
+async function holdLead(email: string) {
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const h = { apikey: svc, Authorization: `Bearer ${svc}`, "Content-Type": "application/json", Prefer: "return=representation" };
+    const cfg = await fetch(`${url}/rest/v1/app_config?key=eq.ingest_secret&select=value`, { headers: h }).then((r) => r.json());
+    const lead = await fetch(`${url}/rest/v1/leads?email=ilike.${encodeURIComponent(email)}&source_app=eq.landing_page&status=eq.new&select=id&order=created_at.desc&limit=1`, { headers: h }).then((r) => r.json());
+    const id = lead?.[0]?.id;
+    if (!id) return [];
+    await fetch(`${url}/rest/v1/leads?id=eq.${id}`, { method: "PATCH", headers: h, body: JSON.stringify({ status: "held" }) });
+    return await holdAction(cfg?.[0]?.value, id);
+  } catch (e) {
+    console.error("[SEND-INTAKE-CONFIRMATION] hold failed:", e);
+    return [];
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -213,7 +232,7 @@ serve(async (req) => {
     if (!finalEmail) throw new Error("Missing email");
 
     const blocked = spamReason(body, finalName);
-    if (blocked) {
+    if (blocked && blocked !== "stale_form") {
       console.log(`[SEND-INTAKE-CONFIRMATION] Blocked spam (${blocked})`);
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -227,6 +246,22 @@ serve(async (req) => {
     const timestamp = new Date().toISOString();
     const resolvedType = resolveFormType(form_type, finalService);
     const content = getEmailContent(resolvedType, finalName, finalEmail);
+
+    // Doubtful (no valid Turnstile token, very old form): tell Sony only. No auto-reply, no AI preview.
+    const doubt = await doubtReason("swiftlift", body.turnstile, body._t);
+    if (doubt) {
+      console.log(`[SEND-INTAKE-CONFIRMATION] Held (${doubt})`);
+      const actions = resolvedType === "preview" && finalWebsite ? await holdLead(finalEmail) : [];
+      await sendEmail(
+        ADMIN_TO,
+        `疑似垃圾｜SwiftLift｜${finalName || finalEmail}`,
+        adminHtml("疑似垃圾，先沒有回信、也沒有做 preview", { 原因: doubt, 表單: resolvedType, Name: finalName, Business: finalBusiness, Email: finalEmail, Phone: finalPhone, Website: finalWebsite, Service: finalService, Message: finalMessage }, actions),
+      );
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
+    }
 
     // Log new leads (not revisions/support/designer applications) to the n8n lead sheet.
     // This function keeps sending its own branded emails, so n8n is told to send none.

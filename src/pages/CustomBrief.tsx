@@ -1,3 +1,4 @@
+import Turnstile from "@/components/Turnstile";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
@@ -97,6 +98,7 @@ const CustomBriefContent = () => {
         body: {
             _t: formLoadedAt,
             website_hp: (document.getElementById("website_hp") as HTMLInputElement | null)?.value || "",
+            turnstile: formData.get("cf-turnstile-response") || "",
           client_name: formData.get("fullName") as string,
           business_name: formData.get("businessName") as string,
           client_email: formData.get("email") as string,
@@ -347,6 +349,7 @@ const CustomBriefContent = () => {
 
                 {/* Submit */}
                 <div className="pt-4">
+                  <Turnstile error={submitError} />
                   {submitError && (
                     <p className="mb-4 text-sm font-medium text-destructive">{submitError}</p>
                   )}

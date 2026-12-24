@@ -1,3 +1,4 @@
+import Turnstile from "@/components/Turnstile";
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { PRICING, formatPrice } from "@/lib/pricing";
@@ -269,6 +270,7 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
     setSubmitError("");
     const fd = new FormData(e.currentTarget);
     const websiteHp = String(fd.get("website_hp") || "");
+    const turnstile = String(fd.get("cf-turnstile-response") || "");
     const businessName = fd.get("businessName") as string;
     const websiteYouLike = fd.get("websiteYouLike") as string;
     const timeline = fd.get("timeline") as string;
@@ -333,6 +335,7 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
           body: {
             _t: formLoadedAt,
             website_hp: websiteHp,
+            turnstile,
             client_name: businessName,
             business_name: businessName,
             client_email: email,
@@ -492,6 +495,7 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
             <option value="exploring">{lang === "en" ? "Just exploring for now" : "目前只是探索"}</option>
           </select>
         </div>
+        <Turnstile error={submitError} />
         {submitError && (
           <pre className={`text-xs font-mono whitespace-pre-wrap break-all p-3 rounded border ${isDark ? "text-red-300 bg-red-900/30 border-red-500/30" : "text-destructive bg-destructive/10 border-destructive/30"}`}>{submitError}</pre>
         )}

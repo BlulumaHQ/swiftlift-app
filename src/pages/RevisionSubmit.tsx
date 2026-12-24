@@ -1,3 +1,4 @@
+import Turnstile from "@/components/Turnstile";
 import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { LanguageProvider } from "@/contexts/LanguageContext";
@@ -75,6 +76,7 @@ const RevisionSubmitContent = () => {
         body: {
             _t: formLoadedAt,
             website_hp: (document.getElementById("website_hp") as HTMLInputElement | null)?.value || "",
+            turnstile: formData.get("cf-turnstile-response") || "",
           client_name: formData.get("name") as string,
           client_email: formData.get("email") as string,
           business_name: formData.get("project_code") as string || "Revision",
@@ -281,6 +283,7 @@ const RevisionSubmitContent = () => {
               </p>
             </div>
 
+            <Turnstile error={error} />
             {error && (
               <div className="flex items-center gap-2 rounded-lg bg-destructive/10 border border-destructive/30 px-4 py-2.5">
                 <AlertCircle size={16} className="text-destructive flex-shrink-0" />

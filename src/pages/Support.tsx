@@ -1,3 +1,4 @@
+import Turnstile from "@/components/Turnstile";
 import { useEffect } from "react";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
 import Header from "@/components/Header";
@@ -29,6 +30,7 @@ const SupportContent = () => {
         body: {
             _t: formLoadedAt,
             website_hp: (document.getElementById("website_hp") as HTMLInputElement | null)?.value || "",
+            turnstile: formData.get("cf-turnstile-response") || "",
           client_name: formData.get("name") as string,
           business_name: formData.get("subject") as string || "Support Request",
           client_email: formData.get("email") as string,
@@ -143,6 +145,7 @@ const SupportContent = () => {
                 <textarea name="message" required rows={5} placeholder={lang === "en" ? "How can we help?" : "我們能如何幫助您？"} className={`${inputClass} resize-y`} />
               </div>
 
+              <Turnstile error={submitError} />
               {submitError && (
                 <p className="text-sm font-medium text-destructive">{submitError}</p>
               )}
