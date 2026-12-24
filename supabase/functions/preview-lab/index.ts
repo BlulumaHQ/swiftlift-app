@@ -21,7 +21,7 @@ type Used = { model: string; inTok: number; outTok: number };
 const txt = (text: string): Block => ({ type: "text", text });
 const imgUrl = (url: string): Block => ({ type: "image", source: { type: "url", url } });
 
-async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350) {
+async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350, tries = 2): Promise<Used & { text: string; stop: string }> {
   const until = Date.now() + seconds * 1000;
   const key = Deno.env.get("ANTHROPIC_API_KEY") || (await cfg("anthropic_api_key"));
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -30,7 +30,14 @@ async function claude(model: string, effort: string, system: string, content: Bl
     body: JSON.stringify({ model, max_tokens: max, stream: true, output_config: { effort }, system, messages: [{ role: "user", content }] }),
     signal: AbortSignal.timeout(375000),
   });
-  if (!r.ok) throw new Error(`${model} ${r.status}: ${(await r.text()).slice(0, 400)}`);
+  if (!r.ok) {
+    const why = (await r.text()).slice(0, 400);
+    if (tries && (r.status >= 429 || /download the file/.test(why))) {
+      await new Promise((ok) => setTimeout(ok, 8000));
+      return await claude(model, effort, system, content, max, seconds, tries - 1);
+    }
+    throw new Error(`${model} ${r.status}: ${why}`);
+  }
   let text = "", inTok = 0, outTok = 0, stop = "", buf = "";
   for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
     buf += part;
@@ -65,12 +72,14 @@ const CRAFT = `CRAFT RULES (a page that breaks one is rejected)
 Brand
 - What must survive from the client: the logo exactly as it is, one signature colour taken from the logo, and the personality of the business. Everything else may and should change: proportions of colour, supporting colours, typefaces, scale, layout, motion. The old website is reference, not the brand.
 - One idea per page, taken from this client's own story, trade, place or name, and carried through hero, sections, details and footer. If the idea would still make sense with a competitor's logo on it, it is the wrong idea.
+- Carry the idea with their real photos, big type, colour fields and ONE simple shape (a frame, an arch, a band, a crop of the logo mark). Never draw illustrations, maps, rivers, landscapes, buildings or icons scenes in SVG: they look amateur and break.
 - The logo must be plainly readable. A logo with white or pale lettering goes on a dark header, a dark logo on a light header. No filters or boxes to rescue it.
 Hero
 - Desktop height clamp(540px,80svh,750px); on phones the headline, one line of copy and the button fit the first screen.
-- A slider when the client has two or more good photos: slide 1 is a designed composition that states the idea; the later slides are full-width photos, each with its own headline, line and button. Every slide has its own reveal. 7 seconds each, 44px controls, all slides reachable without waiting.
+- A slider when the client has two or more good photos: slide 1 is a designed composition of their best photo or logo mark, big type and the one shape; the later slides are full-width photos, each with its own headline, line and button. Every slide has its own reveal. 7 seconds each, 44px controls, all slides reachable without waiting.
 - A device used on slide 1 is not repeated on the photo slides, and not copied again by the section below.
-- Text never covers a face. Give text a real gradient behind it, not a grey veil over the whole photo.
+- The finished first screen is there within 0.6 seconds of loading, with no element flying in from off-screen.
+- Text never covers a face. Do not crop through lettering on signs in a photo. Give text a real gradient behind it, not a grey veil over the whole photo.
 Page
 - Homepage of a multi-page site: 6 to 8 sections, each a different layout. Never three equal icon cards. Photos large. Sections have designed backgrounds: colour fields to the edges, a pattern or a giant crop of a shape from the brand.
 - Type: two families from Google Fonts chosen for this trade. Never Fraunces, Playfair Display, Inter, Poppins, Montserrat, Roboto or DM Sans. Headline 44 to 110px on desktop, body 17 to 19px, nothing under 15px. No tracked uppercase labels above headings, no numbered eyebrows, no italic accent word.
@@ -79,7 +88,7 @@ Page
 - Footer is designed: a full-width closing scene that finishes the idea, with one strong line or a giant crop of a brand shape, then contact, links and credit. Never plain columns. Do not retype the logo in another font as a big wordmark.
 - Header logo 56 to 64px tall on desktop, 44 to 50px on phones, flex:none.
 Facts
-- Only facts given. Never invent numbers, awards, reviews, names, dates or promises. If there are no reviews, there is no review section.
+- Only facts given. Never invent numbers, awards, reviews, names, dates or promises. If there are no reviews, there is no review section. If a person or place has no photo, leave the photo out by design; never a "coming soon" tile or empty box.
 - Headlines say what the customer gets, in plain confident words. No "elevate", "unlock", "seamless", "world-class", and no "not X, but Y".
 Code
 - One self-contained HTML file, CSS in one style tag, a few lines of plain JS. Google Fonts allowed. Only the image URLs listed. Links are href="#" with preventDefault, never dead jumps.
@@ -212,14 +221,22 @@ async function look(id: string, v: string, n: number) {
   const c: Block[] = [...d, ...m, ...(Array.isArray(old) ? old.slice(0, 4).map((b: Any) => (b.type === "text" ? txt(b.text.replace("THEIR WEBSITE TODAY", "THEIR OLD SITE")) : b)) : [])];
   if (usable(plan.logo?.url)) c.push(txt("THE REAL LOGO:"), imgUrl(plan.logo.url));
   c.push(txt(`You are the design director who decides if this goes to ${p.business_name}. Be hard to please. The concept was: ${plan[v].idea}
-Judge only what the pictures show. A slider shows one slide, that is fine.
+Judge only what the pictures show. Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine.
 "stop" lists basic errors that may never reach a client: logo missing, wrong, unreadable against its background or too small; text unreadable or covering a face; overlapping, cut-off or overflowing text; broken or missing image; big empty holes.
 Scores 1 to 10 (8 = a good studio would sign it, 5 = template): fresh (beside the old site it is plainly new), brand (cover the logo and it is still clearly this business), craft (layout, type, spacing, footer), calm (decoration does not fight the content).
 Return only JSON: {"stop":[],"fresh":0,"brand":0,"craft":0,"calm":0,"fixes":["the 3 to 6 changes that matter most, concrete, with where"]}`));
   const out = await claude(JUDGE, "medium", "You review website designs. You are precise and never flatter.", c, 9000);
   const r = asJson(out.text);
-  const pass = !r.stop.length && [r.fresh, r.brand, r.craft, r.calm].every((x: number) => x >= PASS);
+  const marks = [r.fresh, r.brand, r.craft, r.calm] as number[];
+  const pass = !r.stop.length && Math.min(...marks) >= 7 && marks.reduce((a, b) => a + b) / 4 >= PASS - 0.5;
   const done = pass || n >= MAX_FIX;
+  // Keep the best round, not the last one.
+  const score = marks.reduce((a, b) => a + b) - 2 * r.stop.length;
+  const best = row(v).qc.best as { score: number; html: string } | undefined;
+  const html = row(v).html as string;
+  const keep = !best || score >= best.score ? { score, html } : best;
+  if (done && keep.html !== html) await save(id, v, { html: keep.html });
+  await save(id, v, { qc: { best: done ? null : keep } });
   await save(id, v, {
     qc: { looks: [...looks, { n, ...r, pass }], shots: [...d, ...m] },
     ...(done ? { status: pass ? "ready" : "failed", error: pass ? null : JSON.stringify(r).slice(0, 900), finished_at: new Date().toISOString() } : {}),
@@ -235,7 +252,7 @@ async function fix(id: string, v: string, n: number) {
   const c: Block[] = [...(qc.shots || [])];
   c.push(txt(`The design director sent your page back.
 MUST FIX: ${JSON.stringify(last.stop)}
-SCORES: fresh ${last.fresh}, brand ${last.brand}, craft ${last.craft}, calm ${last.calm} (each needs ${PASS})
+SCORES: fresh ${last.fresh}, brand ${last.brand}, craft ${last.craft}, calm ${last.calm} (needs an average of 7.5, nothing under 7)
 CHANGES: ${JSON.stringify(last.fixes)}
 Concept: ${qc.plan[v].idea}
 Logo: ${JSON.stringify(qc.plan.logo)}
@@ -251,7 +268,7 @@ ${CRAFT}
 
 CURRENT PAGE
 ${html}`));
-  const out = await claude(DESIGN, "medium", "You are a senior web designer and front-end developer.", c, 24000);
+  const out = await claude(DESIGN, "low", "You are a senior web designer and front-end developer.", c, 40000);
   let page = html as string, ok = 0, missed = 0;
   for (const e of out.text.matchAll(/<{7} FIND\n([\s\S]*?)\n={7}\n([\s\S]*?)\n?>{7} END/g)) {
     if (page.split(e[1]).length === 2) { page = page.replace(e[1], () => e[2]); ok++; } else missed++;
