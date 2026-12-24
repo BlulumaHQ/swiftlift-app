@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Check, ExternalLink, Loader2, RotateCcw, Send } from "lucide-react";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import Header from "@/components/Header";
@@ -7,11 +7,12 @@ import Footer from "@/components/Footer";
 import { externalSupabase as supabase } from "@/lib/externalSupabase";
 import { JOURNEY_FN } from "@/lib/journey";
 
-// Public, project-keyed gate for preview links in client emails (/preview?p=<project>&v=A|B).
+// Public gate for preview links in client emails: /p/<business>-<code> and /p/<business>-<code>/B (older emails: /preview?p=<project>&v=A|B).
 // Open → full-screen viewer: "Concept style only" top bar, 2-day countdown, A/B switch and "Choose This One".
 // Closed → "reopen" button (48h, Sony is notified) or a short message to us.
 
 type Gate = {
+  projectId?: string;
   open: boolean;
   business: string;
   firstName: string;
@@ -148,8 +149,9 @@ const Viewer = ({ gate, projectId, initial }: { gate: Gate; projectId: string; i
 
 const PreviewContent = () => {
   const [params] = useSearchParams();
-  const projectId = params.get("p") || "";
-  const v = params.get("v") === "B" ? "B" : "A";
+  const { slug, version } = useParams();
+  const projectId = slug || params.get("p") || "";
+  const v = (version || params.get("v") || "").toUpperCase() === "B" ? "B" : "A";
   const [gate, setGate] = useState<Gate | null>(null);
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState<"" | "reopen" | "message">("");
@@ -219,7 +221,7 @@ const PreviewContent = () => {
     );
   }
 
-  if (gate.open) return <Viewer gate={gate} projectId={projectId} initial={v} />;
+  if (gate.open) return <Viewer gate={gate} projectId={gate.projectId || projectId} initial={v} />;
 
   const plural = gate.hasB;
   const thumb = (v === "B" && gate.imgB) || gate.imgA || gate.imgB;

@@ -49,6 +49,8 @@ const AppRoutes = () => (
     <Route path="/go-live" element={<GoLive />} />
     <Route path="/review" element={<Review />} />
     <Route path="/preview" element={<Preview />} />
+    <Route path="/p/:slug" element={<Preview />} />
+    <Route path="/p/:slug/:version" element={<Preview />} />
     <Route path="/admin/send" element={<AdminSend />} />
     <Route path="/client-upgrades" element={<ClientUpgrades />} />
     <Route path="/website-redesign/:slug" element={<IndustryPage />} />

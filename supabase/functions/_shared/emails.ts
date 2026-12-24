@@ -109,10 +109,12 @@ export function reviewUrl(projectId?: string, site = SITE): string {
   return projectId ? `${site}/review?p=${encodeURIComponent(projectId)}` : `${site}/review`;
 }
 
-// Client-facing preview links go through swiftlift.app/preview, which redirects while the preview is open
-// and shows the "preview is closed — reopen?" page after it closes.
-export function previewGateUrl(projectId: string | undefined, v: "A" | "B", fallback = "", site = SITE): string {
-  return projectId ? `${site}/preview?p=${encodeURIComponent(projectId)}&v=${v}` : fallback;
+// Client-facing preview links go through the brand's viewer page: /p/<business>-<code> (short), or /preview?p=<id> when a project
+// has no code yet. It shows the preview while it is open and the "preview is closed — reopen?" page after it closes.
+export function previewGateUrl(key: string | undefined, v: "A" | "B", fallback = "", site = SITE): string {
+  if (!key) return fallback;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) return `${site}/preview?p=${key}&v=${v}`;
+  return `${site}/p/${key}${v === "B" ? "/B" : ""}`;
 }
 
 export function goLiveUrl(projectId?: string, site = SITE): string {
@@ -125,6 +127,7 @@ export interface TemplateData {
   email?: string;
   website?: string;
   projectId?: string;
+  previewSlug?: string;
   linkA?: string;
   linkB?: string;
   imgA?: string;
@@ -261,8 +264,8 @@ export interface RenderedEmail {
 
 const previewCards = (d: TemplateData) => {
   const S = d.site || SITE;
-  const a = previewGateUrl(d.projectId, "A", d.linkA || "", S);
-  const b = previewGateUrl(d.projectId, "B", d.linkB || "", S);
+  const a = previewGateUrl(d.previewSlug || d.projectId, "A", d.linkA || "", S);
+  const b = previewGateUrl(d.previewSlug || d.projectId, "B", d.linkB || "", S);
   return box(
     `<b>Version A · Launch Ready</b> — $${PRICE.A}<br>${d.imgA ? `<a href="${esc(a)}"><img src="${esc(d.imgA)}" width="520" style="width:100%;max-width:520px;border-radius:8px;margin:8px 0;" alt="Version A"></a><br>` : ""}${link(a, "Open Version A")}` +
       `<br><br><b>Version B · Sales Focused</b> — $${PRICE.B}<br>${d.imgB ? `<a href="${esc(b)}"><img src="${esc(d.imgB)}" width="520" style="width:100%;max-width:520px;border-radius:8px;margin:8px 0;" alt="Version B"></a><br>` : ""}${link(b, "Open Version B")}`,
@@ -352,7 +355,7 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
           "A quick reminder",
           p(hi) + personal(d) +
             p(`Just checking in, in case our last email got buried. Your 2 website previews for ${biz} are still live:`) +
-            ul([`Version A · Launch Ready: ${link(previewGateUrl(d.projectId, "A", d.linkA || "", S), "Open Version A")}`, `Version B · Sales Focused: ${link(previewGateUrl(d.projectId, "B", d.linkB || "", S), "Open Version B")}`]) +
+            ul([`Version A · Launch Ready: ${link(previewGateUrl(d.previewSlug || d.projectId, "A", d.linkA || "", S), "Open Version A")}`, `Version B · Sales Focused: ${link(previewGateUrl(d.previewSlug || d.projectId, "B", d.linkB || "", S), "Open Version B")}`]) +
             p(`If one of them feels close but not quite right, that's completely normal — that's what revisions are for. Tell us what you'd change and we'll adjust it for you, at no cost until you approve.`) +
             btn(review, "Pick my favorite or request changes") +
             p(`The concepts will be taken down in about <b>24 hours</b>. Simply reply if you have any questions.`),
@@ -381,7 +384,7 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
           p(hi) + personal(d) +
             p(`Your 2 homepage concepts for ${biz} were available for 72 hours, so we've closed them for now.`) +
             p(`Changed your mind, or just didn't get to it yet? You can reopen them yourself with one click:`) +
-            btn(previewGateUrl(d.projectId, "A", review, S), "Reopen my previews") +
+            btn(previewGateUrl(d.previewSlug || d.projectId, "A", review, S), "Reopen my previews") +
             p(`If neither direction felt right, reply and tell us what you had in mind — a different style, colors, or a site you like — and we'll try a fresh approach. There's still nothing to pay until you're happy.`),
         ),
       };
@@ -517,7 +520,7 @@ function renderSwiftSite(key: TemplateKey, d: TemplateData): RenderedEmail {
   const P = SS_PRICE;
   const plan = `$${P.monthly}/month, or $${P.yearly}/year (2 months free)`;
   const link1 = d.linkA || d.previewUrl || "";
-  const gate = previewGateUrl(d.projectId, "A", link1, S); // opens while live, "closed — reopen?" page after
+  const gate = previewGateUrl(d.previewSlug || d.projectId, "A", link1, S); // opens while live, "closed — reopen?" page after
   switch (key) {
     case "confirm":
       return {

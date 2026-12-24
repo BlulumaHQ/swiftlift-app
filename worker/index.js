@@ -6,19 +6,25 @@ const PLATFORM_HOST = /(^|\.)(lovable\.app|workers\.dev|pages\.dev|netlify\.app)
 const AUTO_PREVIEW = "https://czdbnlewbbwbtgjjwute.supabase.co/functions/v1/auto-preview";
 const PUBLIC_KEY = "sb_publishable_kcpYpK49_gQxhocNbK-dmw_Ixc1dsyb"; // public (publishable) key
 
-async function servePreview(projectId, v) {
+const closedPath = (key, v) => (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(key) && key.length === 36 ? `/preview?p=${key}&v=${v}` : `/p/${key}${v === "B" ? "/B" : ""}`);
+
+async function servePreview(projectId, v, k) {
   const r = await fetch(AUTO_PREVIEW, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: PUBLIC_KEY, Authorization: `Bearer ${PUBLIC_KEY}` },
-    body: JSON.stringify({ action: "html", projectId, v }),
+    body: JSON.stringify({ action: "html", projectId, v, k }),
   });
   const data = await r.json().catch(() => ({}));
+  // Closed: send the visitor to the "preview closed, reopen?" page.
+  if (r.ok && data.closed)
+    return new Response(null, { status: 302, headers: { Location: closedPath(data.closed, v), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
   if (!r.ok || !data.html) return new Response("Preview not found", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
   return new Response(data.html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "X-Robots-Tag": "noindex, nofollow",
-      "Cache-Control": "private, max-age=60",
+      "Cache-Control": k ? "no-store" : "private, max-age=60",
+      "Referrer-Policy": "same-origin",
     },
   });
 }
@@ -57,15 +63,16 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
-    // Auto-generated homepage concepts: /pv/<projectId>/<A|B> (shown inside the /preview viewer).
-    const pv = url.pathname.match(/^\/pv\/([0-9a-f-]{36})\/([AB])\/?$/i);
-    if (pv) return servePreview(pv[1], pv[2].toUpperCase());
+    // Auto-generated homepage concepts: /pv/<projectId or short code>/<A|B> (shown inside the /p/<code> viewer).
+    const pv = url.pathname.match(/^\/pv\/([0-9a-z-]{8,60})\/([AB])\/?$/i);
+    if (pv) return servePreview(pv[1], pv[2].toUpperCase(), url.searchParams.get("k") || undefined);
 
     const hold = url.pathname.match(/^\/hold\/([0-9a-f-]{36})\/([0-9a-f]{64})\/?$/i);
     if (hold) return holdPage(request, hold[1], hold[2].toLowerCase());
 
     const response = await env.ASSETS.fetch(request);
-    if (!PLATFORM_HOST.test(host)) return response;
+    // Clients' private preview pages stay out of search, like platform hosts.
+    if (!PLATFORM_HOST.test(host) && !/^\/(p|preview)(\/|$)/i.test(url.pathname)) return response;
     if (!(response.headers.get("content-type") || "").includes("text/html")) return response;
     const headers = new Headers(response.headers);
     headers.set("X-Robots-Tag", "noindex, nofollow");
