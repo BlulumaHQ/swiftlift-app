@@ -220,7 +220,9 @@ async function photos(id: string, v: string, n: number) {
   if (!c.length) return void (await next({ action: "build", id, v }));
   c.push(txt(`These photos were made for a real business's website. Check each one like a careful photo editor.
 Refuse one if: any readable or garbled lettering, phone number, badge or plate was invented or misspelt; a rebuilt vehicle, building or machine is no longer the same as in the original (other colour, other shape, missing or doubled parts); hands, limbs, animals or tools are wrong; an object floats or is impossible; it looks like a computer image; the side that should be calm is busy; the main subject is cut off; it shows something customers would not like to see.
-A plain surface where the original had small lettering is right, not an error.
+A plain surface where the original had small lettering is right, not an error. A speck or tiny mark nobody could read at full size, a car maker's shape without a readable badge, or a subject that only touches the frame edge a little are not reasons to refuse.
+${n ? "This is a second try. Refuse only what an ordinary visitor or an expert customer of this trade would notice within five seconds." : ""}
+A better prompt is simpler than the last one: fewer objects, one clear action, the subject smaller in the frame with space around it.
 Return only JSON: {"photos":[{"key":"","ok":true,"why":"","prompt":"when refused: the complete better prompt, otherwise empty"}]}`));
   await ask(id, v, "check", n, JUDGE, "medium", "You check photographs before they are published. You are precise.", c, 12000);
 }
@@ -230,7 +232,7 @@ async function gotCheck(id: string, v: string, n: number, out: Out) {
   for (const c of asJson(out.text).photos || []) {
     const x = shots.find((s) => s.key === c.key && s.state === "new");
     if (!x) continue;
-    x.state = c.ok ? "ok" : n < 1 ? "again" : "out";
+    x.state = c.ok ? "ok" : n < (x.key.startsWith("hero") ? 2 : 1) ? "again" : "out"; // a page cannot live without its hero
     if (x.state === "again" && c.prompt) x.prompt = c.prompt;
   }
   shots.forEach((x) => { if (x.state === "new") x.state = "out"; });
