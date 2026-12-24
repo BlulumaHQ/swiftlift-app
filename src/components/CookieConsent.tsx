@@ -44,7 +44,7 @@ const CookieConsent = () => {
   if (!visible) return null;
 
   // Preview pages have their own bar at the bottom of the screen on phones; the banner must not cover its button.
-  const onTop = window.location.pathname.startsWith("/preview");
+  const onTop = /^\/(preview|p)(\/|$)/.test(window.location.pathname);
 
   return (
     <>

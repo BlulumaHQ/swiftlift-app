@@ -64,7 +64,7 @@ export default function RouteHead() {
       robots.name = "robots";
       document.head.appendChild(robots);
     }
-    robots.content = NOINDEX.has(clean) ? "noindex, follow" : "index, follow, max-image-preview:large";
+    robots.content = NOINDEX.has(clean) || clean.startsWith("/p/") ? "noindex, follow" : "index, follow, max-image-preview:large";
   }, [pathname]);
   return null;
 }

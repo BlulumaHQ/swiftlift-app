@@ -2,6 +2,7 @@
 
 新的放最上面。格式：`- YYYY-MM-DD：決定內容（為什麼）`。資料來源：roadmap.md、AGENTS.md 與 git commit 訊息。
 
+- 2026-12-24：preview 連結縮短成 `/p/店名-6碼`（Sony 核准；SwiftSite 同步）。短碼由資料庫產生，產生後不變；舊連結照樣能開。過期後 `/pv/…` 原始頁也一起關，改帶到重新開放頁；Sony 自己的連結（通知信裡，尾巴有 `?k=`）永遠打得開，不可以寄給客人。同時收回公開金鑰讀 projects 編號的權限（原本任何人都能列出全部編號再打開 preview）。
 - 2026-12-24：預覽引擎接 OpenAI 生圖（Sony：圖都喜歡用 ChatGPT 生）。客人沒有兩張夠大的照片（1100px 以上）才生，每版最多 3 張；不生店面、員工、招牌、before/after、餐點、醫療成果。生完由 Claude 看圖，不合格重生一次。沒有 key 或失敗就照舊用大字 hero，不影響寄出。key 放 Supabase secret `OPENAI_API_KEY`。
 - 2026-12-24：preview 手機版的倒數和按鈕移到螢幕底部一條，按鈕在右邊（Sony：原本擠在上面很難看）。SwiftSite 同步。cookie 橫幅在 /preview 手機版改到上方，不蓋住按鈕。
 - 2026-12-24：正式預覽引擎（auto-preview）升級：hero 和 footer 要有設計感、不能像模板；模糊舊圖不放大（圖片附真實尺寸）；別家機構的 logo 太小就改用文字，不重畫；沒有 logo 檔時不准自己畫圖案；手機 header 只放圓形電話按鈕（Sony 看 Arbor Body Shop 測試後的意見）。同時修掉 Wix 圖片網址讀壞、header 裡的 logo 抓不到。模型換成 claude-sonnet-5-6，並讓它看得到客人的照片。

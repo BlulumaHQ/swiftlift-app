@@ -4,11 +4,13 @@
 //   build  → one version: read the client's current site → Claude writes the homepage → QC → save.
 //            When every version is ready the previews email goes out through client-journey (one email system).
 //            Anything fails QC → no client email; Sony gets a push + email to build it by hand.
-//   html   → public: the generated page, served by swiftlift.app/pv/<id>/<v> and swiftsite.ca/pv/<id>/<v>.
+//   html   → public: the generated page, served by swiftlift.app/pv/<id or short code>/<v> and swiftsite.ca/pv/…. Closed previews
+//            answer { closed: slug } and the site shows the "closed, reopen?" page; Sony's own link (?k=) always opens.
 //   status → admin: what happened for a project.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { DOMParser, type Element } from "https://deno.land/x/deno_dom@v0.1.45/deno-dom-wasm.ts";
 import { ADMIN_TO, adminHtml, brandOf, sendEmail, type Brand } from "../_shared/emails.ts";
+import { ownerLink, previewOpen, SLUG_RE } from "../_shared/previews.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
@@ -721,8 +723,8 @@ async function finalize(projectId: string) {
   const p = claimed;
   const brand = brandOf(p.brand);
   const cost = rows.reduce((t, r) => t + Number(r.cost_usd || 0), 0).toFixed(2);
-  const viewA = `${VIEW_HOST[brand]}/pv/${p.id}/A`;
-  const viewB = `${VIEW_HOST[brand]}/pv/${p.id}/B`;
+  const viewA = `${VIEW_HOST[brand]}/pv/${p.preview_slug || p.id}/A`;
+  const viewB = `${VIEW_HOST[brand]}/pv/${p.preview_slug || p.id}/B`;
 
   if (!allOk) {
     await tellSony(
@@ -771,15 +773,22 @@ async function finalize(projectId: string) {
   await db.from("projects").update({ auto_status: "sent" }).eq("id", p.id);
   await tellSony(
     `✅ Previews sent automatically: ${p.business_name || p.source_url}`,
-    { Brand: brand, Client: p.client_name, Email: p.client_email, Website: p.source_url, "Version A": viewA, ...(brand === "swiftlift" ? { "Version B": viewB } : {}), "AI cost": `~$${cost} USD` },
-    viewA,
+    { Brand: brand, Client: p.client_name, Email: p.client_email, Website: p.source_url, "Version A (your own link, never closes)": ownerLink(p, viewA), ...(brand === "swiftlift" ? { "Version B (your own link, never closes)": ownerLink(p, viewB) } : {}), "AI cost": `~$${cost} USD` },
+    ownerLink(p, viewA)!,
   );
 }
 
 async function actionHtml(b: Record<string, any>) {
-  if (!UUID_RE.test(String(b.projectId || ""))) throw new HttpError(404, "not found");
+  const key = String(b.projectId || "").toLowerCase();
+  const col = UUID_RE.test(key) ? "id" : key.length < 60 && SLUG_RE.test(key) ? "preview_slug" : null;
+  if (!col) throw new HttpError(404, "not found");
+  const { data: p } = await db.from("projects").select("id,brand,status,source_app,paid_at,preview_a_url,preview_expires_at,previews_sent_at,preview_slug,preview_owner_key").eq(col, key).maybeSingle();
+  if (!p) throw new HttpError(404, "not found");
+  // Test pages that never went to a client (no preview_a_url) have no closing time.
+  const owner = !!p.preview_owner_key && b.k === p.preview_owner_key;
+  if (p.preview_a_url && !owner && !previewOpen(p)) return { closed: p.preview_slug || p.id };
   const v = b.v === "B" ? "B" : "A";
-  const { data } = await db.from("auto_previews").select("html,status").eq("project_id", b.projectId).eq("version", v).maybeSingle();
+  const { data } = await db.from("auto_previews").select("html").eq("project_id", p.id).eq("version", v).maybeSingle();
   if (!data?.html) throw new HttpError(404, "not found");
   return { html: data.html };
 }

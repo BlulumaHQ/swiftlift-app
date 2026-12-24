@@ -32,6 +32,7 @@ import {
   type TemplateData,
   type TemplateKey,
 } from "../_shared/emails.ts";
+import { noReplyHours, ownerLink, PREVIEW_STATES, previewOpen, SLUG_RE } from "../_shared/previews.ts";
 import { doubtReason, holdAction, holdSig } from "../_shared/human.ts";
 
 const cors = {
@@ -165,6 +166,7 @@ function projectData(p: Record<string, any>): TemplateData {
     email: p.client_email,
     website: p.source_url,
     projectId: p.id,
+    previewSlug: p.preview_slug || undefined,
     linkA: p.preview_a_url,
     linkB: p.preview_b_url,
     imgA: p.preview_a_image,
@@ -381,21 +383,11 @@ async function actionIngestLead(b: Record<string, any>) {
 // Client replied but hasn't decided: open 7 days from the reply, no automatic client emails; Sony gets a heads-up 24h before.
 // Client reopened a closed preview: open 48h, Sony is told right away. Paid / in revisions: always open.
 // Sony sent a B4 check-in: open 7 days, no automatic client emails; Sony gets a heads-up 24h before.
-// SwiftLift previews close 72 hours after they are sent (matches the site FAQ and Terms); SwiftSite stays at 48.
-const noReplyHours = (brand: unknown) => (brandOf(brand as string) === "swiftsite" ? 48 : 72);
 const REPLIED_HOURS = 7 * 24;
 const REOPEN_HOURS = 48;
 const CHECKIN_HOURS = 7 * 24;
 const FINAL_BEFORE_HOURS = 6;
-const PREVIEW_STATES = ["previews_sent", "previews_replied", "previews_reopened", "previews_checkin", "previews_expired"];
 const inHours = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
-
-function previewOpen(p: Record<string, any>): boolean {
-  if (p.paid_at || !PREVIEW_STATES.includes(p.status)) return true; // paid, in revisions, approved, live…
-  if (p.status === "previews_expired") return false;
-  const exp = p.preview_expires_at ? new Date(p.preview_expires_at).getTime() : new Date(p.previews_sent_at || 0).getTime() + noReplyHours(p.brand) * 3600e3;
-  return exp > Date.now();
-}
 
 // Gmail compose window (sony@bluluma.com) prefilled with a short follow-up, so Sony only edits and sends.
 function followUpLink(p: Record<string, any>, subject: string, body: string): string {
@@ -411,8 +403,8 @@ function followUpLink(p: Record<string, any>, subject: string, body: string): st
 function linksText(p: Record<string, any>): string {
   const S = brandSite(brandOf(p.brand));
   return brandOf(p.brand) === "swiftsite" || !p.preview_b_url
-    ? `Your website: ${previewGateUrl(p.id, "A", "", S)}`
-    : `Version A: ${previewGateUrl(p.id, "A", "", S)}\nVersion B: ${previewGateUrl(p.id, "B", "", S)}`;
+    ? `Your website: ${previewGateUrl(p.preview_slug || p.id, "A", "", S)}`
+    : `Version A: ${previewGateUrl(p.preview_slug || p.id, "A", "", S)}\nVersion B: ${previewGateUrl(p.preview_slug || p.id, "B", "", S)}`;
 }
 const hiName = (p: Record<string, any>) => String(p.client_name || "").split(/\s+/)[0] || "there";
 
@@ -475,8 +467,8 @@ async function actionReminders() {
         Client: p.client_name,
         Email: p.client_email,
         "What the client sees now": "The preview links show a 'preview closed' page with a Reopen button and a message box. You'll be emailed if they use either.",
-        "Preview A": p.preview_a_url,
-        "Preview B": p.preview_b_url,
+        "Preview A (your own link, never closes)": ownerLink(p, p.preview_a_url),
+        "Preview B (your own link, never closes)": ownerLink(p, p.preview_b_url),
       });
     } catch (e) {
       console.error("expire failed", p.id, e);
@@ -511,13 +503,16 @@ async function actionReminders() {
 
 // ---------------- public /preview page ----------------
 async function gateProject(b: Record<string, any>) {
-  if (!UUID_RE.test(String(b.projectId || ""))) throw new HttpError(404, "This link isn't valid. Please reply to our email and we'll send a new one.");
-  const { data: p } = await db.from("projects").select("*").eq("id", b.projectId).maybeSingle();
+  // projectId is the project's id (older links) or its short link code (/p/<code>).
+  const key = String(b.projectId || "").toLowerCase();
+  const col = UUID_RE.test(key) ? "id" : key.length < 60 && SLUG_RE.test(key) ? "preview_slug" : null;
+  const { data: p } = col ? await db.from("projects").select("*").eq(col, key).maybeSingle() : { data: null };
   if (!p || !p.preview_a_url) throw new HttpError(404, "This link isn't valid. Please reply to our email and we'll send a new one.");
   return p as Record<string, any>;
 }
 const pickUrl = (p: Record<string, any>, v: unknown) => (v === "B" && p.preview_b_url ? p.preview_b_url : p.preview_a_url);
 const gateInfo = (p: Record<string, any>, b: Record<string, any>) => ({
+  projectId: p.id,
   open: previewOpen(p),
   business: p.business_name || "",
   firstName: hiName(p) === "there" ? "" : hiName(p),
