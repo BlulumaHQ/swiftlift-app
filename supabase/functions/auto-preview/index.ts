@@ -139,6 +139,7 @@ Type and colour
 - Two Google Fonts chosen for this trade. Not Inter, Roboto, Poppins, Montserrat, Playfair Display, DM Sans, Barlow or Oswald. Body 17–19px, nothing under 15px.
 - About 60/30/10. One signature colour from their logo. No text gradients, no glow, no glass cards, no decorative background stripes.
 - Fully responsive (test mentally at 390px, 768px, 1440px). No horizontal scrolling. Text contrast must be readable everywhere.
+- The desktop header fits on one line at 1200px with even side margins: at most 5 menu links (the rest go in the footer) next to the phone number and one button.
 - One pointer or hover detail made from the idea. Respect prefers-reduced-motion, and keep everything visible if scripts fail.
 - No emoji. No "lorem ipsum", no placeholder text, no square-bracket notes, no arch-shaped photo frames, no generic AI gradients-on-everything look.
 - Write in the same language as the business's current website.
@@ -250,6 +251,7 @@ Give exactly ${want} photos${want ? "; the first is the hero" : ": only the BUSI
 
 Each prompt describes one realistic landscape photograph in 60 to 110 words: subject, setting, real light, lens, and what stays empty.
 - Hero: main subject in the right half, the left 45% calm and uncluttered for a headline. The others: a different subject and distance, no empty side needed.
+- The owner knows this trade and spots mistakes at once. Choose subjects that are hard to get wrong: hands with one simple hand tool, a close view of materials or parts lying still, a tidy workbench, a person from behind at work, the finished kind of place or object in good light. Avoid machines in the middle of a cut, joints being assembled, wiring, gauges, engines taken apart and anything where two parts must fit exactly.
 - All photos share one light and colour mood that suits this brand's colours: ${s.colors.join(", ") || "choose one that fits the trade"}.
 - It must look like a working photographer took it: slightly imperfect, natural skin, no studio gloss, no staged smiles, no HDR.
 - End each prompt with: "No logos, no signs, no text, no number plates."
@@ -277,12 +279,12 @@ async function drawPhoto(key: string, prompt: string, path: string): Promise<{ u
 }
 
 // Looks at the new photos; returns the numbers of the ones that must not be used.
-async function badPhotos(made: Made[]): Promise<{ bad: number[]; cost: number }> {
+async function badPhotos(made: Made[]): Promise<{ bad: number[]; cost: number; why: string }> {
   const out = await ask([
     ...made.flatMap((m, i) => [{ type: "text", text: `PHOTO ${i}` }, { type: "image", source: { type: "url", url: m.src } }]),
     { type: "text", text: `These AI photos are for a real business's website. Reject one if it has readable or garbled text, a logo or brand badge, wrong hands, fingers, limbs or faces, impossible objects or tool use, or anything on this list.\n${PHOTO_RULES}\nSay in one short line per photo what you checked, then finish with one line: REJECT: the numbers of the photos to reject, separated by commas, or REJECT: none` },
   ], 4000);
-  return { bad: readRejects(out.text, made.length), cost: out.cost };
+  return { bad: readRejects(out.text, made.length), cost: out.cost, why: out.text.replace(/\s+/g, " ").slice(0, 600) };
 }
 
 async function newPhotos(plan: Plan, folder: string, began: number): Promise<{ made: Made[]; cost: number; note: string }> {
@@ -301,11 +303,12 @@ async function newPhotos(plan: Plan, folder: string, began: number): Promise<{ m
       if (t.status === "fulfilled") {
         cost += t.value.cost;
         fresh.push({ src: t.value.url, alt: todo[i].alt, w: 1536, h: 1024, hero: todo[i] === plan.photos[0], from: todo[i] });
-      } else note = String(t.reason?.message || t.reason).slice(0, 300);
+      } else note = `${note} ${String(t.reason?.message || t.reason).slice(0, 300)}`.trim();
     });
     if (!fresh.length) break;
     const look = await badPhotos(fresh);
     cost += look.cost;
+    if (look.bad.length) note = `${note} Round ${round + 1}, rejected ${look.bad.join(", ")}: ${look.why}`.trim().slice(0, 1500);
     made.push(...fresh.filter((_, i) => !look.bad.includes(i)).map(({ from: _from, ...m }) => m));
     todo = fresh.filter((_, i) => look.bad.includes(i)).map((f) => f.from);
   }
