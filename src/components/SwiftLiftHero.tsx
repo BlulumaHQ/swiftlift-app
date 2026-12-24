@@ -138,7 +138,7 @@ export function SwiftLiftHero({ variant = "home" }: { variant?: "home" | "start"
               narrow
               eyebrow={en ? "Website facelift · 2 free previews" : "網站改版 · 2 個免費預覽"}
               title={h1}
-              body={en ? "We rebuild your outdated site into 2 new versions. Love one? Pay. Don't? Walk away free." : "我們把您過時的網站重建成 2 個全新版本。喜歡就付款，不喜歡就免費離開。"}
+              body={en ? "SwiftLift is a done-for-you website facelift service for US small businesses that already have a website. We rebuild yours into 2 new versions in 48 hours. Love one? Pay. Don't? Walk away free." : "SwiftLift 為已經有網站的美國小型企業提供全包式網站改版服務。我們在 48 小時內把您的網站重建成 2 個全新版本。喜歡就付款，不喜歡就免費離開。"}
               primary={start}
               secondary={{ label: en ? "See before & after" : "看改版前後", href: "/portfolio" }}
             />

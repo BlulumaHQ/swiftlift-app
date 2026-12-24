@@ -9,7 +9,7 @@ export const SEO_ROUTES: Record<string, { title: string; description: string }> 
   "/": {
     title: "Website Facelift & Redesign for Small Businesses | SwiftLift",
     description:
-      "Website redesign for small businesses: get 2 live website facelifts in 48 hours and pay only when you're happy. From $299 with free hosting.",
+      "Done-for-you website facelift for US small businesses: 2 live redesigns in 48 hours, Classic $299 or Growth $499, free hosting. Pay only when happy.",
   },
   "/portfolio": {
     title: "Website Facelift Portfolio — Before & After | SwiftLift",

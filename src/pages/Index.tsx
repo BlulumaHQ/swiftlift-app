@@ -862,6 +862,17 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
                   {lang === "en" ? "Preview first. Pay only if you love it." : "先看預覽。喜歡才付款。"}
                 </div>
               </div>
+              {variant === "home" && (
+                <div className="mt-6 text-sm text-foreground/75">
+                  <h2 className="font-display text-base font-extrabold text-foreground">{lang === "en" ? "Key facts" : "重點資訊"}</h2>
+                  <ul className="mt-2 space-y-1.5 leading-relaxed">
+                    <li><strong className="text-foreground">{lang === "en" ? "Areas served:" : "服務地區："}</strong> {lang === "en" ? "Small businesses across the United States. Everything runs online." : "全美國的小型企業，全程線上進行。"}</li>
+                    <li><strong className="text-foreground">{lang === "en" ? "Plans:" : "方案："}</strong> {lang === "en" ? "Classic Facelift $299 USD · Growth Facelift $499 USD · Free hosting forever · Optional Care Plan $135/year" : "Classic Facelift $299 USD · Growth Facelift $499 USD · 永久免費託管 · 選購 Care Plan 每年 $135"}</li>
+                    <li><strong className="text-foreground">{lang === "en" ? "How it works:" : "流程："}</strong> {lang === "en" ? "Send your website URL, get 2 live previews in 48 hours, revise twice, then pay only once you're happy. Most sites go live within 7 days of approval." : "送出網址，48 小時內收到 2 個即時預覽，修改 2 輪，滿意了才付款。大多數網站在確認後 7 天內上線。"}</li>
+                    <li><strong className="text-foreground">{lang === "en" ? "Contact:" : "聯絡："}</strong> <a href="mailto:support@swiftlift.app" className="underline hover:text-foreground">support@swiftlift.app</a></li>
+                  </ul>
+                </div>
+              )}
             </div>
             <div className="min-w-0 rounded-[20px] border border-border bg-white p-4 shadow-[0_18px_40px_-18px_rgba(14,20,36,0.25)] sm:p-5">
               <p className="mb-3 text-sm text-muted-foreground">

@@ -211,6 +211,16 @@ const IndustryContent = () => {
             </span>
           </h1>
           <p className="text-lg text-white/75 leading-relaxed max-w-2xl">{page.intro}</p>
+          <div className="mt-8 max-w-2xl text-sm text-white/70">
+            <h2 className="text-base font-bold text-white">Key facts</h2>
+            <ul className="mt-2 space-y-1.5 leading-relaxed">
+              <li><strong className="text-white">Who it's for:</strong> {page.audience}</li>
+              <li><strong className="text-white">Areas served:</strong> Businesses across the United States. Everything runs online.</li>
+              <li><strong className="text-white">Plans:</strong> Classic Facelift $299 USD · Growth Facelift $499 USD · Free hosting · Optional Care Plan $135/year</li>
+              <li><strong className="text-white">How it works:</strong> Send your current website, get 2 live previews in 48 hours, revise twice, then pay only once you're happy.</li>
+              <li><strong className="text-white">Contact:</strong> <a href="mailto:support@swiftlift.app" className="underline hover:text-white">support@swiftlift.app</a></li>
+            </ul>
+          </div>
           <div className="mt-10 flex flex-wrap items-center gap-4">
             <CTA />
             <span className="text-sm text-white/60">2 live previews in 48 hours · From $299 · Pay only if you love it</span>

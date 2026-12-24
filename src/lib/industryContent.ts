@@ -23,7 +23,10 @@ export interface IndustryPage {
   description: string;
   eyebrow: string;
   h1: string;
+  /** Answer-first opening under the H1: who, what, where, for whom (2–3 sentences). */
   intro: string;
+  /** "Who it's for" line in the Key facts list. */
+  audience: string;
   painH2: string;
   pains: string[];
   buildH2: string;
@@ -38,11 +41,12 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Dentists",
     title: "Dental Website Redesign — See 2 Versions Free | SwiftLift",
     description:
-      "Dental website redesign for US dental practices: two live previews of your new site in 48 hours, pay only when you're happy. From $299.",
+      "Dental website redesign for US practices: 2 live previews in 48 hours, Classic $299 or Growth $499, free hosting. Pay only when you're happy.",
     eyebrow: "Website redesign for dental practices",
     h1: "A dental website that turns visitors into booked patients",
     intro:
-      "Most patients choose a dentist on their phone, in under a minute. If your site looks dated, buries the phone number or makes booking hard, they move on to the next practice in the search results. SwiftLift rebuilds your existing dental website into two modern versions — you browse both, then choose the one you want to launch.",
+      "SwiftLift is a done-for-you website facelift service for dental practices across the United States that already have a website. We rebuild your existing dental site into two modern versions in 48 hours, with booking, services and new-patient details easy to find on a phone. You browse both live previews, choose one, and pay only when you're happy.",
+    audience: "Dental practices that already have a website and want it to look modern and bring in more patients",
     painH2: "Signs your dental website is costing you patients",
     pains: [
       "The phone number and booking button are hard to find on mobile",
@@ -95,11 +99,12 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Medical Clinics",
     title: "Medical Clinic Website Redesign: 2 Free Previews | SwiftLift",
     description:
-      "Medical clinic website redesign for small practices: two live previews of your new site in 48 hours, pay only when you're happy. From $299.",
+      "Medical clinic website redesign for small US practices: 2 live previews in 48 hours, from $299, free hosting. Pay only when you're happy.",
     eyebrow: "Website redesign for medical clinics",
     h1: "A medical clinic website patients can trust and use",
     intro:
-      "SwiftLift redesigns websites for small medical clinics and family practices. We rebuild your existing site into two modern versions in 48 hours, so patients can quickly find your services, hours and how to book. You browse both live previews, choose one, and pay only when you're happy.",
+      "SwiftLift is a done-for-you website facelift service for small medical clinics and family practices across the United States. We rebuild your existing site into two modern versions in 48 hours, so patients can quickly find your services, hours and how to book. You browse both live previews, choose one, and pay only when you're happy.",
+    audience: "Small medical clinics and family practices that already have a website",
     painH2: "Signs your clinic website is letting patients down",
     pains: [
       "The phone number, hours and address are hard to find on mobile",
@@ -152,11 +157,12 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Contractors",
     title: "Contractor Website Redesign — 2 Free Previews | SwiftLift",
     description:
-      "Contractor website redesign for remodelers and builders: two live previews of your new site in 48 hours. Pay only when you're happy. From $299.",
+      "Contractor website redesign for US remodelers and builders: 2 live previews in 48 hours, from $299, free hosting. Pay only when you're happy.",
     eyebrow: "Website redesign for contractors & remodelers",
     h1: "A contractor website that wins more estimate requests",
     intro:
-      "Homeowners compare three or four contractors before they call anyone. Your website is where they judge your quality, long before they see your work in person. SwiftLift rebuilds your existing site into two modern versions that put your projects, service area and quote request front and center — you choose the one you like.",
+      "SwiftLift is a done-for-you website facelift service for contractors, remodelers and builders across the United States that already have a website. We rebuild your existing site into two modern versions in 48 hours that put your projects, service area and quote request front and center. You choose the one you like and pay only when you're happy.",
+    audience: "Remodelers, general contractors, builders and specialty trades that already have a website",
     painH2: "Signs your contractor website is losing jobs",
     pains: [
       "Your best project photos are buried or missing",
@@ -209,11 +215,12 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Restaurants",
     title: "Restaurant Website Redesign — See 2 Versions Free | SwiftLift",
     description:
-      "Restaurant website redesign with your menu, hours and location up front: two live previews in 48 hours. Pay only when you're happy. From $299.",
+      "Restaurant website redesign for US food businesses: menu, hours and location up front. 2 live previews in 48 hours, from $299. Pay when happy.",
     eyebrow: "Website redesign for restaurants & food businesses",
     h1: "A restaurant website that gets people through the door",
     intro:
-      "When someone searches for a place to eat, they want three things fast: the menu, the hours and where you are. If your website hides them behind a slow homepage or a PDF menu, hungry customers pick somewhere else. SwiftLift rebuilds your existing site into two modern versions designed around how diners actually decide.",
+      "SwiftLift is a done-for-you website facelift service for restaurants and food businesses across the United States that already have a website. We rebuild your existing site into two modern versions in 48 hours, with your menu, hours and location up front on every phone. You browse both live previews, choose one, and pay only when you're happy.",
+    audience: "Restaurants and food businesses that already have a website",
     painH2: "Signs your restaurant website is turning diners away",
     pains: [
       "Your menu is a PDF or an image that's hard to read on a phone",
@@ -266,11 +273,12 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Salons & Spas",
     title: "Salon & Spa Website Redesign — 2 Free Previews | SwiftLift",
     description:
-      "Salon website redesign for hair salons, beauty salons and spas: two live previews in 48 hours. Pay only when you're happy. From $299.",
+      "Salon & spa website redesign for US hair salons, beauty salons and spas: 2 live previews in 48 hours, from $299. Pay only when you're happy.",
     eyebrow: "Website redesign for salons & spas",
     h1: "A salon website as polished as your work",
     intro:
-      "Clients pick a salon or spa with their eyes. If your website feels dated, it doesn't matter how good your stylists are — people book somewhere that looks the part. SwiftLift rebuilds your existing site into two modern, on-brand versions that showcase your services and make booking effortless.",
+      "SwiftLift is a done-for-you website facelift service for hair salons, beauty salons and spas across the United States that already have a website. We rebuild your existing site into two modern, on-brand versions in 48 hours that showcase your services and make booking effortless. You browse both live previews, choose one, and pay only when you're happy.",
+    audience: "Hair salons, beauty salons and spas that already have a website",
     painH2: "Signs your salon website is losing bookings",
     pains: [
       "The 'Book Now' button is hard to find, especially on mobile",
@@ -323,11 +331,12 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Real Estate",
     title: "Realtor Website Redesign — 2 Free Previews | SwiftLift",
     description:
-      "Real estate website redesign for realtors and teams: two live previews of your new site in 48 hours. Pay only when you're happy. From $299.",
+      "Real estate website redesign for US realtors and teams: 2 live previews in 48 hours, from $299, free hosting. Pay only when you're happy.",
     eyebrow: "Website redesign for realtors & real estate",
     h1: "A real estate website that makes you look like the obvious choice",
     intro:
-      "Buyers and sellers research agents online before they ever pick up the phone. A dated website quietly tells them you're behind the market. SwiftLift rebuilds your existing site into two polished versions that put your listings, your track record and your contact details where they count.",
+      "SwiftLift is a done-for-you website facelift service for realtors, real estate teams and property businesses across the United States that already have a website. We rebuild your existing site into two polished versions in 48 hours that put your listings, your track record and your contact details where they count. You browse both live previews, choose one, and pay only when you're happy.",
+    audience: "Individual agents, teams and property businesses that already have a website",
     painH2: "Signs your real estate website is holding you back",
     pains: [
       "Your site looks like a template every other agent uses",
@@ -380,11 +389,12 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     label: "Auto Repair",
     title: "Auto Repair Shop Website Redesign — 2 Free Previews | SwiftLift",
     description:
-      "Auto repair shop website design for mechanics: two live redesign previews in 48 hours. Pay only when you're happy. From $299.",
+      "Auto repair shop website redesign for US mechanics: 2 live previews in 48 hours, from $299, free hosting. Pay only when you're happy.",
     eyebrow: "Website redesign for auto repair shops",
     h1: "An auto repair website that earns trust before the first call",
     intro:
-      "Drivers looking for a mechanic want to know three things: what you fix, whether you can be trusted and how fast they can get in. If your website doesn't answer those on a phone screen, they call the next shop. SwiftLift rebuilds your existing site into two modern versions built around exactly those questions.",
+      "SwiftLift is a done-for-you website facelift service for auto repair shops and mechanics across the United States that already have a website. We rebuild your existing site into two modern versions in 48 hours that show what you fix, why drivers can trust you and how fast they can get in. You browse both live previews, choose one, and pay only when you're happy.",
+    audience: "Auto repair shops and mechanics that already have a website",
     painH2: "Signs your shop's website is sending customers elsewhere",
     pains: [
       "Services you offer aren't clearly listed",
