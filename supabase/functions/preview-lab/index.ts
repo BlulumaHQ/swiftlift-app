@@ -74,6 +74,7 @@ Brand (the owner of the studio rejects pages mostly for this)
 - If they have no logo, set the business name in the header in the headline face, plain, one colour. Do not invent a mark.
 - One idea per page, taken from this client's own trade, story, place or equipment, that could not carry a competitor's logo.
 - The first letter or mark of the logo returns quietly in at least two places (list bullets, one very large faint mark, the favicon). Use their real logo file, or the same letter set in the headline face. Never redraw a logo.
+- Never draw light beams, stripes, glows, shadows or shapes on top of a photo, and no tilted panels. The idea lives in the photos and the words; nobody has to notice it as a decoration.
 - Simple flat SVG is allowed for ONE explaining diagram or one quiet strip. Everything else is photography and type.
 - The logo appears exactly as it is and must be plainly readable. A logo with white or pale lettering goes on a dark header, a dark logo on a light header. No filters or boxes to rescue it.
 Desktop and phone are two designs, and each must pass on its own
@@ -110,7 +111,7 @@ Code
 - One self-contained HTML file, CSS in one style tag, a few lines of plain JS. Google Fonts allowed. Only the image URLs listed. Links are href="#" with preventDefault, never dead jumps.
 - Content is visible without scroll events: reveals start visible if JS fails, and nothing important waits at opacity 0.
 - When location.search contains "still", the slider stays on slide 1, there is no logo intro, and every reveal is already finished (this is how pages are photographed).
-- No horizontal overflow at 360px. Mobile menu works. Buttons 44px or taller. No loading="lazy". A headline never touches the text under it. No emoji, no lorem ipsum, no square-bracket notes.`;
+- No horizontal overflow at 360px. Mobile menu works. Buttons 44px or taller. No loading="lazy". There are at least 16px between a headline and the text under it. No emoji, no lorem ipsum, no square-bracket notes.`;
 
 const PHOTOS = `NEW PHOTOS ("shots", made by an image model before the page is written; this decides whether the page beats the old website)
 Order 6 to 8. Each is {"key":"short-name","use":"where it goes","size":"2048x1024|1536x1024|1024x1536","from":["urls of their own photos to rebuild, or empty"],"prompt":"60 to 130 words"}.
@@ -322,9 +323,10 @@ async function look(id: string, v: string, n: number) {
 Judge only the NEW PAGE pictures, and judge the desktop page and the phone page separately, as if they were two pieces of work. A good desktop page never makes up for a weak phone page.
 Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine. The studio has agreed on the photographs, some of them made or rebuilt by AI: do not ask for other or "real" photographs, and do not question the facts, judge how the page uses them.
 "stop" lists basic errors that may never reach a client: logo missing, wrong, unreadable against its background or too small; text unreadable or covering a face or the subject of a photo; overlapping, cut-off or overflowing text; broken or missing image; empty holes or plain colour blocks where a photo should be; colours that clash with the logo.
-Scores 1 to 10 (8 = a good studio would sign it, 5 = template), for each screen: match (colour and typeface belong to this logo; compare with the references), fresh (beside the old site it is plainly new), craft (layout, type, spacing, footer), calm (nothing shouts, colour is under control).
+Scores 1 to 10 (8 = a good studio would sign it, 5 = template), for each screen: match (colour and typeface belong to this logo; compare with the references), fresh (beside the old site it is plainly new), craft (layout, type, spacing, footer; 7 = clean and professional with only remarks of taste left, under 7 only when you name a flaw a customer would notice), calm (nothing shouts, colour is under control).
 "beats_old": put the first screen and the whole page beside THEIR OLD SITE. true only if the business owner would clearly prefer the new one at first glance, on that screen. A full-width photo on the old site against a small or missing one on the new page is false. When in doubt, false.
-Return only JSON: {"desktop":{"beats_old":false,"why":"one sentence","stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"phone":{"beats_old":false,"why":"","stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"fixes":["the 3 to 7 changes that matter most, concrete, each starting with Desktop:, Phone: or Both:"]}`));
+Return only JSON: {"desktop":{"beats_old":false,"why":"one sentence","stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"phone":{"beats_old":false,"why":"","stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"fixes":["the 3 to 6 changes that matter most, concrete, each starting with Desktop:, Phone: or Both:"]}
+Fixes repair or remove. Never ask for the concept to be drawn, explained or made more visible, and never for new decoration: a page gets better by taking away what looks odd.`));
   await ask(id, v, "look", n, JUDGE, "medium", "You review website designs. You are precise and never flatter.", c, 16000);
 }
 type Side = { beats_old: boolean; stop: string[]; match: number; fresh: number; craft: number; calm: number };
