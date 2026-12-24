@@ -96,11 +96,11 @@ Hero
 Page
 - Homepage of a multi-page site: 6 to 8 sections, each a different layout. Never three equal icon cards. The page has a rhythm of light section, photo section, deep section, light section.
 - One section lets the visitor DO something useful with the client's own facts: pick a city or service and see the real price, move a slider and see what happens, choose a problem and get the right service, compare two of their services. Only with facts from their site. It must sit beside its own result on phones too, so both are visible at once. If their facts allow no such thing, make a beautiful large chooser of their services with photos instead.
-- Type: two families from Google Fonts. Good display faces by character: classic serif (Libre Caslon Text, Ibarra Real Nova, Petrona, Newsreader, Alegreya, Bitter, Zilla Slab, Besley), sturdy and industrial (Barlow Condensed, Saira Condensed, Big Shoulders Display, Antonio, Teko, Archivo), clean and friendly (Bricolage Grotesque, Familjen Grotesk, Sora, Figtree, Outfit, Hanken Grotesk, Onest). Never Fraunces, Playfair Display, Inter, Poppins, Montserrat, Roboto, DM Sans, Space Grotesk, Crimson Pro or Albert Sans. Headline 44 to 88px on desktop, body 17 to 19px, nothing under 15px. No tracked uppercase labels above headings, no numbered eyebrows, no italic accent word.
+- Type: two families from Google Fonts. Two large figures never stand so close that they read as one number. Good display faces by character: classic serif (Libre Caslon Text, Ibarra Real Nova, Petrona, Newsreader, Alegreya, Bitter, Zilla Slab, Besley), sturdy and industrial (Barlow Condensed, Saira Condensed, Big Shoulders Display, Antonio, Teko, Archivo), clean and friendly (Bricolage Grotesque, Familjen Grotesk, Sora, Figtree, Outfit, Hanken Grotesk, Onest). Never Fraunces, Playfair Display, Inter, Poppins, Montserrat, Roboto, DM Sans, Space Grotesk, Crimson Pro or Albert Sans. Headline 44 to 88px on desktop, body 17 to 19px, nothing under 15px. No tracked uppercase labels above headings, no numbered eyebrows, no italic accent word.
 - No gradients on text, no purple or blue glow, no glass cards, no cream with terracotta unless the logo is.
 - Decoration never follows the visitor down the page or competes with the content. Movement lives in the hero, on hover and in one gentle reveal. Respect prefers-reduced-motion.
 - Footer is designed: a full-width closing scene that finishes the idea, with a photo or the deep brand shade, the phone number or main action very large, a short form if they have one, then their real logo file across the full width if it is wide enough, links and credit. Never plain columns. Do not retype the logo in another font as a big wordmark.
-- Header logo 56 to 64px tall on desktop, 44 to 50px on phones, flex:none; header no taller than 84px on desktop and 68px on phones.
+- Header logo: a wide logo 56 to 64px tall on desktop and 44 to 50px on phones, header up to 92px and 72px. A round, square or tall logo 88 to 112px on desktop and 64 to 76px on phones; it may hang over the hero edge. flex:none. Its lettering must be readable. The logo is never used as a slider handle or tiny ornament.
 Facts
 - Only facts given. Never invent numbers, awards, reviews, names, dates or promises. If there are no reviews, there is no review section. If a person or place has no photo, leave the photo out by design; never a "coming soon" tile or empty box.
 - Leave behind what belongs to the old website only: its copyright year (use the current year, ${new Date().getFullYear()}), the credit of its web designer, "powered by" lines, notices about past dates.
@@ -109,6 +109,7 @@ Facts
 Code
 - One self-contained HTML file, CSS in one style tag, a few lines of plain JS. Google Fonts allowed. Only the image URLs listed. Links are href="#" with preventDefault, never dead jumps.
 - Content is visible without scroll events: reveals start visible if JS fails, and nothing important waits at opacity 0.
+- When location.search contains "still", the slider stays on slide 1, there is no logo intro, and every reveal is already finished (this is how pages are photographed).
 - No horizontal overflow at 360px. Mobile menu works. Buttons 44px or taller. No loading="lazy". A headline never touches the text under it. No emoji, no lorem ipsum, no square-bracket notes.`;
 
 const PHOTOS = `NEW PHOTOS ("shots", made by an image model before the page is written; this decides whether the page beats the old website)
@@ -222,7 +223,7 @@ async function photos(id: string, v: string, n: number) {
 Refuse one if: any readable or garbled lettering, phone number, badge or plate was invented or misspelt; a rebuilt vehicle, building or machine is no longer the same as in the original (other colour, other shape, missing or doubled parts); hands, limbs, animals or tools are wrong; an object floats or is impossible; it looks like a computer image; the side that should be calm is busy; the main subject is cut off; it shows something customers would not like to see.
 A plain surface where the original had small lettering is right, not an error. A speck or tiny mark nobody could read at full size, a car maker's shape without a readable badge, or a subject that only touches the frame edge a little are not reasons to refuse.
 ${n ? "This is a second try. Refuse only what an ordinary visitor or an expert customer of this trade would notice within five seconds." : ""}
-A better prompt is simpler than the last one: fewer objects, one clear action, the subject smaller in the frame with space around it.
+A better prompt is simpler than the last one: fewer objects, one clear action, the subject smaller in the frame with space around it. When a person, hand or tool was the fault, the better prompt leaves that out completely (the machine alone, the tree alone, the finished tidy place) instead of asking for it again.
 Return only JSON: {"photos":[{"key":"","ok":true,"why":"","prompt":"when refused: the complete better prompt, otherwise empty"}]}`));
   await ask(id, v, "check", n, JUDGE, "medium", "You check photographs before they are published. You are precise.", c, 12000);
 }
@@ -301,7 +302,7 @@ const REJECTED = [`${REF}/8400dc00-f709-4210-8b45-f46557adcf55/mobile-1.jpg`, `$
 async function look(id: string, v: string, n: number) {
   const { p, row } = await load(id);
   const { plan, old = [], pics = {} } = row(v).qc;
-  const url = `https://swiftlift.app/pv/${id}/${v}?n=${n}-${Date.now()}`;
+  const url = `https://swiftlift.app/pv/${id}/${v}?still=1&n=${n}-${Date.now()}`;
   // A picture that fails is tried again at the next tick; the one that worked is kept.
   for (const [k, label, max] of [["desktop", "NEW PAGE desktop", 8], ["mobile", "NEW PAGE phone", 9]] as const) {
     if (!pics[k]?.length) pics[k] = await screens(label, url, k, max);
@@ -319,7 +320,7 @@ async function look(id: string, v: string, n: number) {
   if (usable(plan.logo?.url)) c.push(txt("THE REAL LOGO:"), imgUrl(plan.logo.url));
   c.push(txt(`You are the design director who decides if this goes to ${p.business_name}. Be hard to please. The concept was: ${plan[v].idea}
 Judge only the NEW PAGE pictures, and judge the desktop page and the phone page separately, as if they were two pieces of work. A good desktop page never makes up for a weak phone page.
-Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine.
+Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine. The studio has agreed on the photographs, some of them made or rebuilt by AI: do not ask for other or "real" photographs, and do not question the facts, judge how the page uses them.
 "stop" lists basic errors that may never reach a client: logo missing, wrong, unreadable against its background or too small; text unreadable or covering a face or the subject of a photo; overlapping, cut-off or overflowing text; broken or missing image; empty holes or plain colour blocks where a photo should be; colours that clash with the logo.
 Scores 1 to 10 (8 = a good studio would sign it, 5 = template), for each screen: match (colour and typeface belong to this logo; compare with the references), fresh (beside the old site it is plainly new), craft (layout, type, spacing, footer), calm (nothing shouts, colour is under control).
 "beats_old": put the first screen and the whole page beside THEIR OLD SITE. true only if the business owner would clearly prefer the new one at first glance, on that screen. A full-width photo on the old site against a small or missing one on the new page is false. When in doubt, false.
