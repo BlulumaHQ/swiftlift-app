@@ -1,7 +1,7 @@
-// Preview engine v3, lab copy. Builds homepage concepts the way the live flow will, but never emails anyone.
+// Preview engine v4, lab copy. Builds homepage concepts the way the live flow will, but never emails anyone.
 //   run  {secret, website, business, brand} → project (status previews_expired, source_app "lab"); SwiftLift gets A+B, SwiftSite only A
 //   tick {secret} → collects finished model answers and moves every open version one step on. Call it about once a minute.
-//   Steps: brief → build → look → fix → look … Model calls go through the Message Batches API: half price, and nothing
+//   Steps: brief → photos (OpenAI remakes their small photos) → check → build → look → fix → look … Model calls go through the Message Batches API: half price, and nothing
 //   waits here, so the 2 s CPU and 400 s limits that used to kill builds no longer matter.
 //   Viewed at swiftlift.app/pv/<projectId>/<A|B>.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -14,6 +14,8 @@ const db = createClient(BASE, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth
 const DESIGN = "claude-opus-5-6"; // idea + page
 const JUDGE = "claude-sonnet-5-6"; // looks at the screenshots
 const MAX_FIX = 2;
+const EXAMPLE = "https://raw.githubusercontent.com/BlulumaHQ/swiftlift-app/main/lab-pages/mainland.html"; // hand-made, the owner gave it 9 of 10
+const BUCKET = `${BASE}/storage/v1/object/public/preview-assets`;
 
 const cfg = async (k: string) => (await db.from("app_config").select("value").eq("key", k).maybeSingle()).data?.value ?? null;
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
@@ -67,32 +69,37 @@ async function screens(label: string, url: string, strategy: "desktop" | "mobile
 const CRAFT = `CRAFT RULES (a page that breaks one is rejected)
 Brand (the owner of the studio rejects pages mostly for this)
 - The logo sets the taste. Look at its colours, the weight and shape of its letters, and how formal or friendly it is. Everything on the page must look as if the same designer drew it. Fresh comes from layout, scale, space, photography and one good idea, NOT from loud colour or a novelty typeface.
-- Colour: only the logo's own colours and close relatives of them (a lighter tint, a deeper shade), plus white, soft neutrals and one dark. At least 60% of the page is white or a quiet neutral. Strong colour is for the hero shape, buttons and at most one full-width section besides the footer. Never several big blocks of saturated colour one after another. A colour the logo does not contain is allowed only as one small button accent that already appears on their signs, vehicles or photos.
+- Colour: the logo's own colours and close relatives of them (a lighter tint, a deeper shade), white, one dark, plus ONE small accent for buttons and highlights. The accent comes from something real in their photos (a warning light, a sign, a tool, a leaf) and covers about 5% of the page. Big photographs and the deep brand shade carry the page; light sections give it air between them. Loud saturated blocks one after another are wrong, and so is a page that is mostly empty white.
 - Type: the headline face is a sibling of the logo lettering (geometric logo, geometric headline; classic serif logo, a serif or a very quiet sans). Never an extra-wide, ultra-black, bubbly, novelty or retro display face unless the logo itself is drawn that way. Put logo and headline side by side in your mind: if they argue, change the headline.
 - If they have no logo, set the business name in the header in the headline face, plain, one colour. Do not invent a mark.
-- One idea per page, taken from this client's own story, trade, place or name, quietly carried through the hero, one or two sections and the footer. If it would still make sense with a competitor's logo on it, it is the wrong idea. If it needs an odd-shaped panel in every section, it is too loud: use it in the hero and the footer only.
-- Carry the idea with their real photos, big type, colour fields and ONE simple shape (a frame, an arch, a band, a crop of the logo mark). Never draw illustrations, maps, rivers, landscapes, buildings or icons scenes in SVG: they look amateur and break.
+- One idea per page, taken from this client's own trade, story, place or equipment, that could not carry a competitor's logo.
+- The first letter or mark of the logo returns quietly in at least two places (list bullets, one very large faint mark, the favicon). Use their real logo file, or the same letter set in the headline face. Never redraw a logo.
+- Simple flat SVG is allowed for ONE explaining diagram or one quiet strip. Everything else is photography and type.
 - The logo appears exactly as it is and must be plainly readable. A logo with white or pale lettering goes on a dark header, a dark logo on a light header. No filters or boxes to rescue it.
 Desktop and phone are two designs, and each must pass on its own
 - Design the phone page (390px) on purpose, not as a squeezed desktop: its own hero composition, its own photo crop (object-position on the subject), order of sections and type scale (h1 34 to 44px, h2 26 to 32px, body 16 to 17px, 20px side margin, 56 to 72px between sections).
 - The phone's first screen holds a slim header, headline, one line, button and a real part of a photo. A photo box always has an explicit aspect-ratio or height, so it can never collapse into an empty colour block.
 - On phones: no text panel over a photo that hides its subject, no two strongly coloured sections in a row, no table wider than the screen, no wall of cards. Long lists become short rows. No taller than about 9 screens.
 Pictures
-- Every image is listed with its real pixel size. Never show one wider than its own pixels. Under 900px wide is never a hero or full-width photo; under 400px is a small detail at most. If no photo is large enough, show the best one at its true size inside a strong typographic hero.
+- Photography does most of the work. Hero photos and at least two later photos run edge to edge or fill half the screen. Never shrink a strong photo into a small box with empty space around it.
+- Every image is listed with its real pixel size. Never show one wider than its own pixels, except a phone or desktop hero made for that place. Under 900px wide is never full width; under 400px is a small detail at most. Keep every photo's proportions (object-fit:cover or height:auto), above all with people in it.
+- Text on a photo stands on the calm part of that photo (sky, lawn, water, wall), never on the subject. If the calm part is on the other side, change the layout.
 - Badges and logos of other organizations (insurers, associations, awards): only if at least 400px wide, shown at half that or less; otherwise well-set text. Never redraw anyone's logo.
 - Phone header: logo, a round 46px call button with only a phone icon, then the menu button. Never the full number. On desktop the number stays on one line.
 Hero
 - Desktop height clamp(540px,80svh,750px).
-- A slider when the client has two or more good photos: slide 1 is a designed composition of their best photo or logo mark, big type and the one shape; the later slides are full-width photos, each with its own headline, line and button. Every slide has its own reveal. 7 seconds each, 44px controls, all slides reachable without waiting.
+- A full-width slider of three photo slides. Slide 1 is the scene made for this client, their own subject at its most impressive. Desktop and phone use their own file through <picture>. Each slide has its own headline, one line, button, and its own reveal that comes from the subject (a lid opening as a circle, water rising from the bottom, a door sliding, a blade cutting diagonally). 7 seconds each; instead of dots, short text labels with a thin progress line, 44px or taller, all reachable without waiting.
+- On the desktop hero one quiet reaction to the mouse (the photo shifts a few pixels, a light glows). On load, a half-second to one-second logo reveal, once per session.
 - A device used on slide 1 is not repeated on the photo slides, and not copied again by the section below.
 - The finished first screen is there within 0.6 seconds of loading, with no element flying in from off-screen.
 - Text never covers a face. Do not crop through lettering on signs in a photo. Give text a real gradient behind it, not a grey veil over the whole photo.
 Page
-- Homepage of a multi-page site: 6 to 8 sections, each a different layout. Never three equal icon cards. Photos large. One or two sections have a designed background (a tint of the logo colour, or a very large, faint crop of the logo mark); the others stay quiet.
-- Type: two families from Google Fonts. Never Fraunces, Playfair Display, Inter, Poppins, Montserrat, Roboto or DM Sans. Headline 44 to 88px on desktop, body 17 to 19px, nothing under 15px. No tracked uppercase labels above headings, no numbered eyebrows, no italic accent word.
+- Homepage of a multi-page site: 6 to 8 sections, each a different layout. Never three equal icon cards. The page has a rhythm of light section, photo section, deep section, light section.
+- One section lets the visitor DO something useful with the client's own facts: pick a city or service and see the real price, move a slider and see what happens, choose a problem and get the right service, compare two of their services. Only with facts from their site. It must sit beside its own result on phones too, so both are visible at once. If their facts allow no such thing, make a beautiful large chooser of their services with photos instead.
+- Type: two families from Google Fonts. Good display faces by character: classic serif (Libre Caslon Text, Ibarra Real Nova, Petrona, Newsreader, Alegreya, Bitter, Zilla Slab, Besley), sturdy and industrial (Barlow Condensed, Saira Condensed, Big Shoulders Display, Antonio, Teko, Archivo), clean and friendly (Bricolage Grotesque, Familjen Grotesk, Sora, Figtree, Outfit, Hanken Grotesk, Onest). Never Fraunces, Playfair Display, Inter, Poppins, Montserrat, Roboto, DM Sans, Space Grotesk, Crimson Pro or Albert Sans. Headline 44 to 88px on desktop, body 17 to 19px, nothing under 15px. No tracked uppercase labels above headings, no numbered eyebrows, no italic accent word.
 - No gradients on text, no purple or blue glow, no glass cards, no cream with terracotta unless the logo is.
 - Decoration never follows the visitor down the page or competes with the content. Movement lives in the hero, on hover and in one gentle reveal. Respect prefers-reduced-motion.
-- Footer is designed: a full-width closing scene that finishes the idea, with one strong line or a giant crop of a brand shape, then contact, links and credit. Never plain columns. Do not retype the logo in another font as a big wordmark.
+- Footer is designed: a full-width closing scene that finishes the idea, with a photo or the deep brand shade, the phone number or main action very large, a short form if they have one, then their real logo file across the full width if it is wide enough, links and credit. Never plain columns. Do not retype the logo in another font as a big wordmark.
 - Header logo 56 to 64px tall on desktop, 44 to 50px on phones, flex:none; header no taller than 84px on desktop and 68px on phones.
 Facts
 - Only facts given. Never invent numbers, awards, reviews, names, dates or promises. If there are no reviews, there is no review section. If a person or place has no photo, leave the photo out by design; never a "coming soon" tile or empty box.
@@ -103,6 +110,17 @@ Code
 - One self-contained HTML file, CSS in one style tag, a few lines of plain JS. Google Fonts allowed. Only the image URLs listed. Links are href="#" with preventDefault, never dead jumps.
 - Content is visible without scroll events: reveals start visible if JS fails, and nothing important waits at opacity 0.
 - No horizontal overflow at 360px. Mobile menu works. Buttons 44px or taller. No loading="lazy". A headline never touches the text under it. No emoji, no lorem ipsum, no square-bracket notes.`;
+
+const PHOTOS = `NEW PHOTOS ("shots", made by an image model before the page is written; this decides whether the page beats the old website)
+Order 6 to 8. Each is {"key":"short-name","use":"where it goes","size":"2048x1024|1536x1024|1024x1536","from":["urls of their own photos to rebuild, or empty"],"prompt":"60 to 130 words"}.
+- "hero-d" (2048x1024) and "hero-m" (1024x1536) are the same slide-1 scene composed twice. hero-d: the subject complete in the right half, the left half calm and darker for a headline. hero-m: the subject complete across the lower third, the upper half calm for the headline.
+- Then one or two wide shots for the other slides (2048x1024, subject in the right 60%, calm left), and two to four for sections (1536x1024).
+- Best source is THEIR OWN photo: list it in "from", and ask to restore it as a sharp professional photograph of the very same subject: same vehicle, building, tool, machine or place, same shape and colours, extended only with natural surroundings, at the best light of the day for it. A plain daytime snapshot may move to dusk or low golden sun if that suits the brand. Say which half stays calm.
+- With "from" empty: the trade at work. Hands, tools, materials, a worker from behind or the side with no recognisable face, the kind of home or street of their city. It may not pretend to be their shop, their staff, their vehicle, their finished work, a customer or a before and after result.
+- Photos with recognisable real people are never rebuilt or changed. Use them as they are, at their own size, and never put them in "from".
+- Image models invent small lettering. Always end with: "No text, no lettering, no logos, no signs, no number plates." Only when their name stands large on a vehicle or building and is easy to read, ask to keep that one name exactly and remove all small lettering.
+- Every prompt says: real working photograph, natural colour, 35mm lens, slightly imperfect, no HDR. All shots share one light and colour mood that belongs to the logo colours. Never dirt, waste, injury or anything a customer would not like to see.
+- Two shots never show the same subject from the same side.`;
 
 async function load(id: string) {
   const { data: p } = await db.from("projects").select("*").eq("id", id).single();
@@ -155,14 +173,16 @@ You are the creative director. Study the pictures before deciding anything. Retu
 "brand":{"lettering":"describe the logo letters: serif or sans, weight, width, corners, mood","palette":["every hex in the logo, most used first"],"personality":"3 plain adjectives","story":"the most specific true thing about them","old_look":"one sentence"},
 "photos":[{"url":"","shows":"","focus":"where the face or subject sits, e.g. right third","quality":"hero|section|skip"}],
 "A":CONCEPT${two ? `,"B":CONCEPT` : ""}}
-CONCEPT = {"name":"","idea":"one sentence: the visual idea and where in their story it comes from","feel":"","colour":"hex values with roles and rough share of the page, each traced to the logo","fonts":["display","text"],"why_fonts":"what the display face shares with the logo lettering","phone":"how the phone first screen is composed, and its photo crop","hero":"slide by slide, with exact headline, line, button","sections":["6 to 8 entries: layout, content, exact heading"],"details":"2 or 3 crafted details made from the idea","footer":"the closing scene"}
+CONCEPT = {"name":"","idea":"one sentence: the visual idea and where in their story it comes from","feel":"","shots":[SHOT],"colour":"hex values with roles and rough share of the page, each traced to the logo","fonts":["display","text"],"why_fonts":"what the display face shares with the logo lettering","phone":"how the phone first screen is composed, and its photo crop","hero":"slide by slide: shot key, exact headline, line, button, reveal","do":"the section where the visitor does something, and the exact facts it uses","sections":["6 to 8 entries: layout, content, exact heading"],"details":"2 or 3 crafted details made from the idea","footer":"the closing scene"}
 
 ${two ? `A is the calm, premium one. B sells: it asks what the visitor needs right under the hero, gives every service its own button, and ends in a short form. They must look like two different designers worked for the same client: different idea, typefaces, colour proportions, slide-1 composition, first photo, section layouts, headings and footer. Both keep to the logo's colours and character; they differ in idea, layout and proportion, never by one of them getting loud.` : `One concept only: calm, premium and clearly theirs, with an obvious way to call or ask for a quote in the hero.`}
-Before answering, test each concept: put a competitor's logo on it. If it still works, replace the idea.
+Before answering, test each concept: put a competitor's logo on it. If it still works, replace the idea. Then hold it beside their website today: if a customer could prefer the old one on a desktop or on a phone, make it stronger.
+
+${PHOTOS}
 
 ${CRAFT}`));
   await save(id, "A", { qc: { site: { ...s, images }, old } });
-  await ask(id, "A", "brief", 0, DESIGN, "medium", "You are an award-winning brand and web designer, known for restraint: your pages look new and expensive, and unmistakably like the client.", content, 32000);
+  await ask(id, "A", "brief", 0, DESIGN, "high", "You are an award-winning brand and web designer, known for restraint: your pages look new and expensive, and unmistakably like the client.", content, 32000);
 }
 async function gotBrief(id: string, _v: string, _n: number, out: Out) {
   const { row } = await load(id);
@@ -170,10 +190,55 @@ async function gotBrief(id: string, _v: string, _n: number, out: Out) {
   const plan = asJson(out.text);
   await save(id, "A", { qc: { plan, job: null } }, out);
   if (row("B")) await save(id, "B", { qc: { plan, site, old } });
-  await Promise.all(["A", "B"].filter((v) => row(v)).map((v) => next({ action: "build", id, v })));
+  await Promise.all(["A", "B"].filter((v) => row(v)).map((v) => next({ action: "photos", id, v })));
 }
 
-// 2. Write one page from its concept.
+// 2. Make the photos. n = round: 0 makes all, 1 makes the refused ones again. A tick comes back until they are there.
+type Shot = { key: string; use: string; size: string; from: string[]; prompt: string; path?: string; state?: "new" | "ok" | "again" | "out" };
+const exists = async (path: string) => (await fetch(`${BUCKET}/${path}`, { method: "HEAD" })).ok;
+async function photos(id: string, v: string, n: number) {
+  const { row } = await load(id);
+  const { plan, site, tries = 0 } = row(v).qc;
+  let shots = row(v).qc.shotList as Shot[] | undefined;
+  if (!shots) {
+    const known = new Set(site.images.map((i: Any) => i.src));
+    shots = (plan[v].shots || []).slice(0, 8).map((x: Shot) => ({ ...x, key: x.key.replace(/[^a-z0-9-]/gi, "-"), size: /^(2048x1024|1536x1024|1024x1536)$/.test(x.size) ? x.size : "1536x1024", from: (x.from || []).filter((u) => known.has(u) && usable(u)).slice(0, 3), state: "again" }));
+  }
+  const make = shots!.filter((x) => x.state === "again");
+  if (make.length) {
+    for (const x of make) { x.path = `made/${id}/${v}-${x.key}-${n}.jpg`; x.state = "new"; }
+    await save(id, v, { qc: { shotList: shots, tries: 0, job: { retry: "photos", n, at: new Date().toISOString() } } });
+    await Promise.all(make.map((x) => next({ action: "photo", path: x.path, prompt: x.prompt, from: x.from, size: x.size })));
+    return;
+  }
+  const fresh = shots!.filter((x) => x.state === "new");
+  const there = await Promise.all(fresh.map((x) => exists(x.path!)));
+  if (there.includes(false) && tries < 5) return void (await save(id, v, { qc: { tries: tries + 1, job: { retry: "photos", n, at: new Date().toISOString() } } }));
+  fresh.forEach((x, i) => { if (!there[i]) x.state = "out"; });
+  await save(id, v, { qc: { shotList: shots } });
+  const c: Block[] = fresh.filter((_, i) => there[i]).flatMap((x) => [...x.from.flatMap((u) => [txt(`THEIR ORIGINAL for ${x.key}`), imgUrl(u)]), txt(`MADE: ${x.key} (${x.use}). Asked for: ${x.prompt}`), imgUrl(`${BUCKET}/${x.path}`)]);
+  if (!c.length) return void (await next({ action: "build", id, v }));
+  c.push(txt(`These photos were made for a real business's website. Check each one like a careful photo editor.
+Refuse one if: any readable or garbled lettering, phone number, badge or plate was invented or misspelt; a rebuilt vehicle, building or machine is no longer the same as in the original (other colour, other shape, missing or doubled parts); hands, limbs, animals or tools are wrong; an object floats or is impossible; it looks like a computer image; the side that should be calm is busy; the main subject is cut off; it shows something customers would not like to see.
+A plain surface where the original had small lettering is right, not an error.
+Return only JSON: {"photos":[{"key":"","ok":true,"why":"","prompt":"when refused: the complete better prompt, otherwise empty"}]}`));
+  await ask(id, v, "check", n, JUDGE, "medium", "You check photographs before they are published. You are precise.", c, 12000);
+}
+async function gotCheck(id: string, v: string, n: number, out: Out) {
+  const { row } = await load(id);
+  const shots = row(v).qc.shotList as Shot[];
+  for (const c of asJson(out.text).photos || []) {
+    const x = shots.find((s) => s.key === c.key && s.state === "new");
+    if (!x) continue;
+    x.state = c.ok ? "ok" : n < 1 ? "again" : "out";
+    if (x.state === "again" && c.prompt) x.prompt = c.prompt;
+  }
+  shots.forEach((x) => { if (x.state === "new") x.state = "out"; });
+  await save(id, v, { qc: { shotList: shots, checks: [...(row(v).qc.checks || []), asJson(out.text).photos], job: null } }, out);
+  await next(shots.some((x) => x.state === "again") ? { action: "photos", id, v, n: n + 1 } : { action: "build", id, v });
+}
+
+// 3. Write one page from its concept.
 async function build(id: string, v: string) {
   const { p, row } = await load(id);
   const { plan, site } = row(v).qc;
@@ -182,6 +247,10 @@ async function build(id: string, v: string) {
   const content: Block[] = [];
   if (usable(plan.logo?.url)) content.push(txt("THE LOGO:"), imgUrl(plan.logo.url));
   pics.forEach((x: Any) => content.push(txt(`PHOTO ${x.url} | ${x.shows} | subject: ${x.focus}`), imgUrl(x.url)));
+  const shots = ((row(v).qc.shotList || []) as Shot[]).filter((x) => x.state === "ok");
+  shots.forEach((x) => content.push(txt(`NEW PHOTO "${x.key}" ${BUCKET}/${x.path} | ${x.size}px | for: ${x.use}`), imgUrl(`${BUCKET}/${x.path}`)));
+  APPROVED.forEach((u, i) => content.push(txt(`LEVEL TO REACH, picture ${i + 1}: a page for another client that the studio owner scored 9 of 10`), imgUrl(u)));
+  const example = await (await fetch(EXAMPLE)).text();
   content.push(txt(`Write the homepage for ${p.business_name}. Output only the HTML document.
 
 YOUR CONCEPT
@@ -192,7 +261,9 @@ BRAND: ${JSON.stringify(plan.brand)}
 
 ${other ? `A SECOND DESIGNER IS DOING THIS, so stay away from it: ${other.idea} Fonts: ${other.fonts.join(" + ")}. Hero: ${JSON.stringify(other.hero)}` : ""}
 
-IMAGE URLS YOU MAY USE (nothing else):
+NEW PHOTOS made for this page (use every one, large; a shot in the concept that is not listed here could not be made, so design without it):
+${shots.map((x) => `${BUCKET}/${x.path}  [${x.size}px] ${x.key}: ${x.use}`).join("\n") || "none"}
+THEIR OWN IMAGES (nothing else is allowed; when a new photo shows the same thing, use the new one):
 ${site.images.map((i: Any) => `${i.src}  [${i.w ? `${i.w}x${i.h}px` : "size unknown"}]`).join("\n")}
 MENU: ${site.nav.join(" | ")}
 PHONE: ${site.phones.join(", ") || "not given"}  EMAIL: ${site.emails.join(", ") || "not given"}  SOCIAL: ${site.socials.join(" ") || "none"}
@@ -204,8 +275,11 @@ ${site.pages.map((x: Any) => `## ${x.title}\n${x.text}`).join("\n\n")}
 
 ${CRAFT}
 - The last line of the footer ends with: ${p.brand === "swiftsite" ? `Website by <a href="https://swiftsite.ca" target="_blank" rel="noopener">SwiftSite</a>` : `Design by <a href="https://swiftlift.app" target="_blank" rel="noopener">SwiftLift.app</a>`}
-- Keep the document under 16,000 tokens.`));
-  await ask(id, v, "build", 0, DESIGN, "medium", "You are a senior web designer and front-end developer. Every page you make looks made for one client only.", content, 60000);
+- Keep the document under 19,000 tokens.
+
+CODE OF THE 9 OF 10 PAGE. Study how it is made: photo sizes, separate phone layout, slider, progress labels, reveals, how the useful section works, spacing. Reach that level of finish. Do NOT copy its look: your page has other typefaces, other colours, other reveals, another useful section, other section layouts and order, another footer. Someone who sees both must not guess they came from the same place.
+${example}`));
+  await ask(id, v, "build", 0, DESIGN, "high", "You are a senior web designer and front-end developer. Every page you make looks made for one client only.", content, 60000);
 }
 async function gotBuild(id: string, v: string, _n: number, out: Out) {
   await store(id, v, out);
@@ -218,10 +292,10 @@ async function store(id: string, v: string, out: Out) {
   await save(id, v, { html, status: "building", qc: { job: null } }, out);
 }
 
-// 3. Look at the finished page like a customer would. Desktop and phone are judged apart and must both pass.
-const REF = `${BASE}/storage/v1/object/public/preview-assets/shots`;
-const APPROVED = [`${REF}/f9754f0f-199a-4aca-9c07-c30915ba6de3/desktop-1.jpg`, `${REF}/45439045-db63-4b78-8506-15680a555046/mobile-1.jpg`, `${REF}/45439045-db63-4b78-8506-15680a555046/mobile-2.jpg`];
-const REJECTED = [`${REF}/8400dc00-f709-4210-8b45-f46557adcf55/mobile-1.jpg`, `${REF}/8400dc00-f709-4210-8b45-f46557adcf55/mobile-4.jpg`, `${REF}/325e3158-00e6-4f56-9f16-f1c0193ba0cd/mobile-1.jpg`];
+// 4. Look at the finished page like a customer would. Desktop and phone are judged apart and must both pass.
+const REF = `${BUCKET}/shots`;
+const APPROVED = [`${REF}/6f9af8c2-4faf-4b30-aca5-8caae0784c6a/desktop-1.jpg`, `${REF}/6f9af8c2-4faf-4b30-aca5-8caae0784c6a/desktop-2.jpg`, `${REF}/6f9af8c2-4faf-4b30-aca5-8caae0784c6a/desktop-4.jpg`, `${REF}/f1774917-4fb9-41f1-8621-19a97c3f5d62/mobile-1.jpg`, `${REF}/f1774917-4fb9-41f1-8621-19a97c3f5d62/mobile-4.jpg`];
+const REJECTED = [`${REF}/8400dc00-f709-4210-8b45-f46557adcf55/mobile-1.jpg`, `${REF}/63551e0c-01e5-49ae-a35f-da9c4b966aca/desktop-1.jpg`, `${REF}/73349acb-eac8-4ce8-838d-4eb1a52802a1/mobile-1.jpg`];
 async function look(id: string, v: string, n: number) {
   const { p, row } = await load(id);
   const { plan, old = [], pics = {} } = row(v).qc;
@@ -237,8 +311,8 @@ async function look(id: string, v: string, n: number) {
     return void (await save(id, v, { qc: { waits, job: { retry: "look", n, at: new Date().toISOString() } } }));
   }
   const c: Block[] = [];
-  APPROVED.forEach((u, i) => c.push(txt(`REFERENCE ${i + 1}: another client's page the studio owner APPROVED (blue logo, blue page, headline close to the logo lettering, quiet background)`), imgUrl(u)));
-  REJECTED.forEach((u, i) => c.push(txt(`REFERENCE ${i + 4}: a page the studio owner REJECTED (colour too bold, typeface does not go with the logo)`), imgUrl(u)));
+  APPROVED.forEach((u, i) => c.push(txt(`REFERENCE ${i + 1}: another client's page the studio owner scored 9 of 10. This is what 9 looks like`), imgUrl(u)));
+  REJECTED.forEach((u, i) => c.push(txt(`REFERENCE ${APPROVED.length + i + 1}: a page the studio owner REJECTED (${i ? "uglier than the client's old website: white and empty, photos shrunk into boxes, looks like a document. This is a 4" : "colour too bold, typeface does not go with the logo"})`), imgUrl(u)));
   c.push(...pics.desktop, ...pics.mobile, ...(Array.isArray(old) ? old.slice(0, 4).map((b: Any) => (b.type === "text" ? txt(b.text.replace("THEIR WEBSITE TODAY", "THEIR OLD SITE")) : b)) : []));
   if (usable(plan.logo?.url)) c.push(txt("THE REAL LOGO:"), imgUrl(plan.logo.url));
   c.push(txt(`You are the design director who decides if this goes to ${p.business_name}. Be hard to please. The concept was: ${plan[v].idea}
@@ -246,13 +320,14 @@ Judge only the NEW PAGE pictures, and judge the desktop page and the phone page 
 Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine.
 "stop" lists basic errors that may never reach a client: logo missing, wrong, unreadable against its background or too small; text unreadable or covering a face or the subject of a photo; overlapping, cut-off or overflowing text; broken or missing image; empty holes or plain colour blocks where a photo should be; colours that clash with the logo.
 Scores 1 to 10 (8 = a good studio would sign it, 5 = template), for each screen: match (colour and typeface belong to this logo; compare with the references), fresh (beside the old site it is plainly new), craft (layout, type, spacing, footer), calm (nothing shouts, colour is under control).
-Return only JSON: {"desktop":{"stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"phone":{"stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"fixes":["the 3 to 7 changes that matter most, concrete, each starting with Desktop:, Phone: or Both:"]}`));
+"beats_old": put the first screen and the whole page beside THEIR OLD SITE. true only if the business owner would clearly prefer the new one at first glance, on that screen. A full-width photo on the old site against a small or missing one on the new page is false. When in doubt, false.
+Return only JSON: {"desktop":{"beats_old":false,"why":"one sentence","stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"phone":{"beats_old":false,"why":"","stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"fixes":["the 3 to 7 changes that matter most, concrete, each starting with Desktop:, Phone: or Both:"]}`));
   await ask(id, v, "look", n, JUDGE, "medium", "You review website designs. You are precise and never flatter.", c, 16000);
 }
-type Side = { stop: string[]; match: number; fresh: number; craft: number; calm: number };
+type Side = { beats_old: boolean; stop: string[]; match: number; fresh: number; craft: number; calm: number };
 const marks = (s: Side) => [s.match, s.fresh, s.craft, s.calm];
 const sum = (s: Side) => marks(s).reduce((a, b) => a + b);
-const passes = (s: Side) => !s.stop.length && Math.min(...marks(s)) >= 7 && sum(s) / 4 >= 7.5;
+const passes = (s: Side) => s.beats_old === true && !s.stop.length && Math.min(...marks(s)) >= 7 && sum(s) / 4 >= 7.5;
 async function gotLook(id: string, v: string, n: number, out: Out) {
   const { row } = await load(id);
   const { looks = [], pics } = row(v).qc;
@@ -260,7 +335,7 @@ async function gotLook(id: string, v: string, n: number, out: Out) {
   const pass = passes(r.desktop) && passes(r.phone);
   const done = pass || n >= MAX_FIX;
   // Keep the best round, not the last one. The weaker screen decides.
-  const worth = (s: Side) => sum(s) - 2 * s.stop.length;
+  const worth = (s: Side) => sum(s) - 2 * s.stop.length - (s.beats_old ? 0 : 4);
   const score = Math.min(worth(r.desktop), worth(r.phone)) + (worth(r.desktop) + worth(r.phone)) / 100;
   const best = row(v).qc.best as { score: number; html: string; n: number } | undefined;
   const html = row(v).html as string;
@@ -272,19 +347,20 @@ async function gotLook(id: string, v: string, n: number, out: Out) {
   if (!done) await next({ action: "fix", id, v, n: n + 1 });
 }
 
-// 4. Repair what the director saw.
+// 5. Repair what the director saw.
 async function fix(id: string, v: string, n: number) {
   const { row } = await load(id);
   const { html, qc } = row(v);
   const last = qc.looks.at(-1);
   const c: Block[] = [...(qc.shots || [])];
   c.push(txt(`The design director sent your page back.
-Desktop and phone must each pass on their own: no errors, nothing under 7, an average of 7.5.
+Desktop and phone must each pass on their own: clearly better than the old website, no errors, nothing under 7, an average of 7.5.
 DESKTOP: ${JSON.stringify(last.desktop)}
 PHONE: ${JSON.stringify(last.phone)}
 CHANGES: ${JSON.stringify(last.fixes)}
 Concept: ${qc.plan[v].idea}
 Logo: ${JSON.stringify(qc.plan.logo)}
+Images you may use: the ones already in the page, and ${((qc.shotList || []) as Shot[]).filter((x) => x.state === "ok").map((x) => `${BUCKET}/${x.path} (${x.key}, ${x.size})`).join(", ")}
 
 Fix these and keep what already works. Return only edits, each exactly in this form, as many as needed:
 <<<<<<< FIND
@@ -343,8 +419,8 @@ async function copy(b: Any) {
   if (error) throw error;
 }
 
-const AFTER: Record<string, (id: string, v: string, n: number, out: Out) => Promise<void>> = { brief: gotBrief, build: gotBuild, look: gotLook, fix: gotFix };
-const STEP: Record<string, (id: string, v: string, n: number) => Promise<void>> = { brief: (id) => brief(id), build: (id, v) => build(id, v), look, fix };
+const AFTER: Record<string, (id: string, v: string, n: number, out: Out) => Promise<void>> = { brief: gotBrief, check: gotCheck, build: gotBuild, look: gotLook, fix: gotFix };
+const STEP: Record<string, (id: string, v: string, n: number) => Promise<void>> = { brief: (id) => brief(id), photos, build: (id, v) => build(id, v), look, fix };
 
 // One version, one move: pick up its answer if it is there.
 async function collect(id: string, v: string) {
@@ -378,7 +454,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, open: data?.length || 0 });
   }
   if (b.action === "photo" || b.action === "copy") {
-    EdgeRuntime.waitUntil((b.action === "photo" ? photo(b) : copy(b)).catch((e) => console.error("[photo]", b.path, String(e?.message || e))));
+    EdgeRuntime.waitUntil((b.action === "photo" ? photo(b) : copy(b)).catch(async (e) => { console.error("[photo]", b.path, String(e?.message || e)); if (b.action === "photo" && !b.again) await next({ ...b, again: true }); }).catch((e) => console.error("[photo]", b.path, String(e?.message || e))));
     return json({ ok: true });
   }
   if (b.action === "page") { // a hand-made page from this repo (lab-pages/), shown on an existing lab row
