@@ -2,6 +2,7 @@
 //   run {secret, website, business} → project (status previews_expired, source_app "lab") → brief → build A+B → look → fix
 //   Every stage runs in its own invocation, so none hits the time limit. Viewed at swiftlift.app/pv/<projectId>/<A|B>.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { ImageMagick, initializeImageMagick, MagickFormat, MagickGeometry } from "npm:@imagemagick/magick-wasm@0.0.30";
 import { liveImages, scrape } from "../_shared/scrape.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
@@ -20,12 +21,36 @@ type Block = { type: "text"; text: string } | { type: "image"; source: Record<st
 type Used = { model: string; inTok: number; outTok: number };
 const txt = (text: string): Block => ({ type: "text", text });
 const imgUrl = (url: string): Block => ({ type: "image", source: { type: "url", url } });
-function imgData(d: string): Block {
-  const m = d.match(/^data:(image\/\w+);base64,([\s\S]+)$/)!;
-  return { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
+
+// A full page is too tall for the model to read, so cut it into screens.
+let magick: Promise<void> | null = null;
+async function tiles(label: string, d: string, step: number, max: number): Promise<Block[]> {
+  magick ??= Deno.readFile(new URL("magick.wasm", import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.30"))).then((b) => initializeImageMagick(b));
+  await magick;
+  const bytes = Uint8Array.from(atob(d.split(",")[1]), (c) => c.charCodeAt(0));
+  const out: Block[] = [];
+  ImageMagick.read(bytes, (img) => {
+    const n = Math.min(max, Math.ceil(img.height / step));
+    for (let i = 0; i < n; i++) {
+      const h = Math.min(step, img.height - i * step);
+      if (h < 80) break;
+      img.clone((c) => {
+        c.crop(new MagickGeometry(0, i * step, img.width, h));
+        c.resetPage();
+        c.quality = 78;
+        c.write(MagickFormat.Jpeg, (o) => {
+          let t = "";
+          for (let k = 0; k < o.length; k += 32768) t += String.fromCharCode(...o.subarray(k, k + 32768));
+          out.push(txt(`${label}, screen ${i + 1} from the top`), { type: "image", source: { type: "base64", media_type: "image/jpeg", data: btoa(t) } });
+        });
+      });
+    }
+  });
+  return out;
 }
 
-async function claude(model: string, effort: string, system: string, content: Block[], max: number) {
+async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350) {
+  const until = Date.now() + seconds * 1000;
   const key = Deno.env.get("ANTHROPIC_API_KEY") || (await cfg("anthropic_api_key"));
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -47,6 +72,7 @@ async function claude(model: string, effort: string, system: string, content: Bl
       if (e.type === "message_delta") { outTok = e.usage.output_tokens; stop = e.delta.stop_reason; }
       if (e.type === "error") throw new Error(JSON.stringify(e.error));
     }
+    if (Date.now() > until) { stop = "time"; outTok ||= Math.round(text.length / 3); break; }
   }
   return { text, inTok, outTok, stop, model };
 }
@@ -90,7 +116,7 @@ Facts
 Code
 - One self-contained HTML file, CSS in one style tag, a few lines of plain JS. Google Fonts allowed. Only the image URLs listed. Links are href="#" with preventDefault, never dead jumps.
 - Content is visible without scroll events: reveals start visible if JS fails, and nothing important waits at opacity 0.
-- No horizontal overflow at 360px. Mobile menu works. Buttons 44px or taller. No emoji, no lorem ipsum, no square-bracket notes.`;
+- No horizontal overflow at 360px. Mobile menu works. Buttons 44px or taller. No loading="lazy". A headline never touches the text under it. No emoji, no lorem ipsum, no square-bracket notes.`;
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -124,7 +150,7 @@ async function brief(id: string) {
   const images = (await liveImages(s.images)).filter((i) => i.ok).map(({ src, alt }) => ({ src, alt }));
   const old = await shot(p.source_url, "desktop");
   const content: Block[] = [];
-  if (old) content.push(txt("THEIR WEBSITE TODAY (full page):"), imgData(old));
+  if (old) content.push(...(await tiles("THEIR WEBSITE TODAY", old, 1500, 4)));
   images.filter((i) => usable(i.src)).slice(0, 14).forEach((i) => content.push(txt(`IMAGE ${i.src} (alt: ${i.alt || "none"})`), imgUrl(i.src)));
   content.push(txt(`BUSINESS: ${p.business_name}
 SITE: ${s.url}
@@ -189,7 +215,15 @@ ${site.pages.map((x: Any) => `## ${x.title}\n${x.text}`).join("\n\n")}
 ${CRAFT}
 - The last line of the footer ends with: Design by <a href="https://swiftlift.app" target="_blank" rel="noopener">SwiftLift.app</a>
 - Keep the document under 16,000 tokens.`));
+  const half = row(v).qc.half as string | undefined;
+  if (half) content.push(txt(`You already wrote the first part below and were cut off. Continue from the exact next character, no repetition, no comment, until </html>.\n\n${half}`));
   const out = await claude(DESIGN, "low", "You are a senior web designer and front-end developer. Every page you make looks made for one client only.", content, 32000);
+  if (half) out.text = half + out.text;
+  if (out.stop === "time" && !half) {
+    await save(id, v, { qc: { half: out.text } }, out);
+    return void (await next({ action: "build", id, v }));
+  }
+  await save(id, v, { qc: { half: null } });
   await store(id, v, out);
   await next({ action: "look", id, v, n: 0 });
 }
@@ -207,8 +241,8 @@ async function look(id: string, v: string, n: number) {
   const url = `https://swiftlift.app/pv/${id}/${v}?n=${n}-${Date.now()}`;
   const [d, m, old] = await Promise.all([shot(url, "desktop"), shot(url, "mobile"), shot(p.source_url, "desktop")]);
   if (!d || !m) throw new Error("could not take the pictures");
-  const c: Block[] = [txt("NEW PAGE, desktop:"), imgData(d), txt("NEW PAGE, phone:"), imgData(m)];
-  if (old) c.push(txt("THEIR OLD SITE:"), imgData(old));
+  const c: Block[] = [...(await tiles("NEW PAGE desktop", d, 1300, 8)), ...(await tiles("NEW PAGE phone", m, 1500, 7))];
+  if (old) c.push(...(await tiles("THEIR OLD SITE", old, 1300, 2)));
   if (usable(plan.logo?.url)) c.push(txt("THE REAL LOGO:"), imgUrl(plan.logo.url));
   c.push(txt(`You are the design director who decides if this goes to ${p.business_name}. Be hard to please. The concept was: ${plan[v].idea}
 Judge only what the pictures show. A slider shows one slide, that is fine.
@@ -234,8 +268,8 @@ async function fix(id: string, v: string, n: number) {
   const url = `https://swiftlift.app/pv/${id}/${v}?f=${n}-${Date.now()}`;
   const [d, m] = await Promise.all([shot(url, "desktop"), shot(url, "mobile")]);
   const c: Block[] = [];
-  if (d) c.push(txt("Your page now, desktop:"), imgData(d));
-  if (m) c.push(txt("Phone:"), imgData(m));
+  if (d) c.push(...(await tiles("Your page, desktop", d, 1300, 8)));
+  if (m) c.push(...(await tiles("Your page, phone", m, 1500, 7)));
   c.push(txt(`The design director sent your page back.
 MUST FIX: ${JSON.stringify(last.stop)}
 SCORES: fresh ${last.fresh}, brand ${last.brand}, craft ${last.craft}, calm ${last.calm} (each needs ${PASS})
@@ -268,6 +302,15 @@ Deno.serve(async (req) => {
   const b = await req.json().catch(() => ({}));
   const secret = await cfg("ingest_secret");
   if (!secret || b.secret !== secret) return json({ error: "unauthorized" }, 401);
+  if (b.action === "tiles") {
+    const t0 = performance.now(), d = await shot(b.url, "desktop"), t1 = performance.now();
+    const t = d ? await tiles("x", d, 1300, 8) : [];
+    return json({ shot: t1 - t0, cut: performance.now() - t1, n: t.length / 2, size: d?.length });
+  }
+  if (b.action === "redo") {
+    EdgeRuntime.waitUntil(next({ action: b.step, id: b.id, v: b.v, n: 0 }));
+    return json({ ok: true });
+  }
   if (b.action === "run") {
     const { data: p, error } = await db.from("projects").insert({ client_email: "sony@bluluma.com", client_name: "LAB TEST", business_name: b.business, source_url: b.website, brand: "swiftlift", status: "previews_expired", source_app: "lab", project_type: "redesign", notes: "LAB TEST, not a real client" }).select("id").single();
     if (error) return json({ error: error.message }, 500);
