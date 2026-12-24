@@ -381,6 +381,14 @@ Deno.serve(async (req) => {
     EdgeRuntime.waitUntil((b.action === "photo" ? photo(b) : copy(b)).catch((e) => console.error("[photo]", b.path, String(e?.message || e))));
     return json({ ok: true });
   }
+  if (b.action === "page") { // a hand-made page from this repo (lab-pages/), shown on an existing lab row
+    const r = await fetch(`https://raw.githubusercontent.com/BlulumaHQ/swiftlift-app/${b.commit}/lab-pages/${b.file}`);
+    if (!r.ok) return json({ error: `page ${r.status}` }, 400);
+    const { data } = await db.from("projects").select("source_app").eq("id", b.id).single();
+    if (data?.source_app !== "lab") return json({ error: "lab projects only" }, 400);
+    const { error } = await db.from("auto_previews").update({ html: await r.text(), status: "ready", error: null }).eq("project_id", b.id).eq("version", b.v || "A");
+    return json({ ok: !error, error: error?.message });
+  }
   const v = b.v || "A";
   const job = b.action === "collect" ? () => collect(b.id, v) : STEP[b.action] ? () => STEP[b.action](b.id, v, b.n || 0) : null;
   if (!job) return json({ error: "unknown action" }, 400);
