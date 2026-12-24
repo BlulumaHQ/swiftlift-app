@@ -311,6 +311,38 @@ async function gotFix(id: string, v: string, n: number, out: Out) {
   await next({ action: "look", id, v, n });
 }
 
+// photo {path, prompt, from: [urls], size, clear}: OpenAI remakes the client's own small photo at full size (or makes a new one when
+// "from" is empty) and stores it in preview-assets/<path>. Never used on pictures of real people. copy {path, url}: keeps a file as it is.
+async function photo(b: Any) {
+  const form = new FormData();
+  const args: Record<string, string> = { model: "gpt-image-2.5-flare", prompt: b.prompt, size: b.size || "1536x1024", quality: "high", ...(b.clear ? { background: "transparent", output_format: "webp" } : { output_format: "jpeg", output_compression: "88" }) };
+  for (const [k, v] of Object.entries(args)) form.append(k, v);
+  for (const [i, u] of (b.from || []).entries()) {
+    const r = await fetch(u);
+    if (!r.ok) throw new Error(`photo ${u}: ${r.status}`);
+    form.append("image[]", new Blob([await r.arrayBuffer()], { type: r.headers.get("content-type") || "image/png" }), `${i}.png`);
+  }
+  const edit = !!b.from?.length;
+  const r = await fetch(`https://api.openai.com/v1/images/${edit ? "edits" : "generations"}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${Deno.env.get("OPENAI_API_KEY")}`, ...(edit ? {} : { "content-type": "application/json" }) },
+    body: edit ? form : JSON.stringify({ ...args, ...(args.output_compression ? { output_compression: 88 } : {}) }),
+    signal: AbortSignal.timeout(300000),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(`OpenAI ${r.status}: ${d.error?.message}`);
+  const bytes = Uint8Array.from(atob(d.data[0].b64_json), (c) => c.charCodeAt(0));
+  const { error } = await db.storage.from("preview-assets").upload(b.path, bytes, { contentType: b.clear ? "image/webp" : "image/jpeg", upsert: true });
+  if (error) throw error;
+  console.log("[photo]", b.path, JSON.stringify(d.usage || {}));
+}
+async function copy(b: Any) {
+  const r = await fetch(b.url);
+  if (!r.ok) throw new Error(`copy ${r.status}`);
+  const { error } = await db.storage.from("preview-assets").upload(b.path, await r.arrayBuffer(), { contentType: r.headers.get("content-type") || "image/png", upsert: true });
+  if (error) throw error;
+}
+
 const AFTER: Record<string, (id: string, v: string, n: number, out: Out) => Promise<void>> = { brief: gotBrief, build: gotBuild, look: gotLook, fix: gotFix };
 const STEP: Record<string, (id: string, v: string, n: number) => Promise<void>> = { brief: (id) => brief(id), build: (id, v) => build(id, v), look, fix };
 
@@ -344,6 +376,10 @@ Deno.serve(async (req) => {
     const { data } = await db.from("auto_previews").select("project_id,version").eq("status", "building").not("qc->job->>at", "is", null).limit(20);
     EdgeRuntime.waitUntil(Promise.all((data || []).map((r: Any) => next({ action: "collect", id: r.project_id, v: r.version }))));
     return json({ ok: true, open: data?.length || 0 });
+  }
+  if (b.action === "photo" || b.action === "copy") {
+    EdgeRuntime.waitUntil((b.action === "photo" ? photo(b) : copy(b)).catch((e) => console.error("[photo]", b.path, String(e?.message || e))));
+    return json({ ok: true });
   }
   const v = b.v || "A";
   const job = b.action === "collect" ? () => collect(b.id, v) : STEP[b.action] ? () => STEP[b.action](b.id, v, b.n || 0) : null;
