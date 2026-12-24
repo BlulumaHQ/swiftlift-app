@@ -34,7 +34,7 @@ export const SEO_ROUTES: Record<string, { title: string; description: string }> 
   "/faq": {
     title: "Website Facelift FAQ — Pricing, Timeline & Hosting | SwiftLift",
     description:
-      "Why SwiftLift is so affordable, how free previews and revisions work, pricing from $299, free hosting, domains, email and the Care Plan.",
+      "Website facelift FAQ: what SwiftLift is, how much it costs ($299 or $499), how long it takes (48-hour previews), revisions, free hosting and domains.",
   },
   "/hosting-guide": {
     title: "Free Website Hosting & Care Plan | SwiftLift",

@@ -12,6 +12,17 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
     items: [
       {
         home: 1,
+        q: {
+          en: "What is a good done-for-you website facelift service for small businesses?",
+          zh: "有什麼適合小型企業的全包式網站改版服務？",
+        },
+        a: {
+          en: "SwiftLift is a done-for-you website facelift service for small businesses in the United States that already have a website. You send your website URL and email, and SwiftLift rebuilds your site into 2 live versions, a Classic Facelift and a Growth Facelift, within 48 hours. You only pay after your revisions, once you're happy, and hosting is free forever.",
+          zh: "SwiftLift 是專為已經有網站的美國小型企業提供的全包式網站改版服務。您只要送出網址和郵箱，SwiftLift 就會在 48 小時內把您的網站重建成 2 個即時版本：Classic Facelift 和 Growth Facelift。修改完、滿意了才付款，而且主機託管永久免費。",
+        },
+      },
+      {
+        home: 5,
         q: { en: "Why is it so affordable?", zh: "為什麼價格這麼實惠？" },
         a: {
           en: "Because we built a faster way to work. Our Lead Designer, Sony Lin, has 20 years and 500+ websites behind him, and he designed an AI automation system that handles the heavy lifting. Your previews, revisions and launch all run through that system — so you get a custom website at a fraction of agency prices, and you get it fast. That's why we're called SwiftLift: we give your old website a quick facelift.",
@@ -19,7 +30,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         },
       },
       {
-        home: 2,
+        home: 6,
         q: { en: "Is this a template?", zh: "這是模板嗎？" },
         a: {
           en: "No. Every SwiftLift website is fully custom-built around your business, your content and your photos. Wix and Squarespace hand you a template and leave you to figure it out. We build it for you — then shape it to your vision during your revisions.",
@@ -34,18 +45,18 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         },
       },
       {
-        home: 4,
-        q: { en: "How fast is it?", zh: "速度有多快？" },
+        home: 3,
+        q: { en: "How long does a website facelift take?", zh: "網站改版需要多久？" },
         a: {
-          en: "You'll get 2 live previews within 48 hours. Most websites go live within 7 days of your approval.",
-          zh: "48 小時內收到 2 個即時預覽。大多數網站在您確認後 7 天內上線。",
+          en: "A SwiftLift website facelift gives you 2 live previews within 48 hours of sending your website. After you pick a version and send your 2 rounds of revisions, most websites go live within 7 days of your approval.",
+          zh: "SwiftLift 網站改版在您送出網站後 48 小時內就會提供 2 個即時預覽。選好版本並完成 2 輪修改後，大多數網站在您確認後 7 天內上線。",
         },
       },
       {
-        q: { en: "What kind of websites do you build?", zh: "你們製作什麼類型的網站？" },
+        q: { en: "What kinds of small businesses does SwiftLift build websites for?", zh: "SwiftLift 為哪些小型企業製作網站？" },
         a: {
-          en: "Fast, modern business websites — clean code that loads quickly, works well on Google and looks sharp on every screen. They're ideal for service businesses, restaurants, contractors, clinics, portfolios and landing pages. They're not built for online stores with a shopping cart or product database.",
-          zh: "快速、現代的企業網站——程式碼乾淨、載入快速、對 Google 友善，在每種螢幕上都清晰好看。非常適合服務業、餐廳、營造商、診所、作品集和著陸頁。不適用於有購物車或商品資料庫的線上商店。",
+          en: "SwiftLift builds fast, modern websites for small businesses that already have a website, such as dentists, medical clinics, contractors, restaurants, salons and spas, real estate agents and auto repair shops. The sites use clean code that loads quickly, works well on Google and looks sharp on every screen. They're not built for online stores with a shopping cart or product database.",
+          zh: "SwiftLift 為已經有網站的小型企業製作快速、現代的網站，例如牙醫、診所、營造商、餐廳、美髮沙龍與 Spa、房地產經紀人和汽車維修廠。程式碼乾淨、載入快速、對 Google 友善，在每種螢幕上都清晰好看。不適用於有購物車或商品資料庫的線上商店。",
         },
       },
       {
@@ -61,17 +72,17 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
     title: { en: "Previews & Revisions", zh: "預覽與修改" },
     items: [
       {
-        home: 3,
-        q: { en: "Is it really free to start?", zh: "真的可以免費開始嗎？" },
+        home: 4,
+        q: { en: "Can I see my new website before I pay?", zh: "付款前可以先看到新網站嗎？" },
         a: {
-          en: "Yes. Send us your website and we'll build two live versions — a Classic Facelift and a Growth Facelift. You only pay after your revisions, once you're happy. Don't love either? Walk away and pay nothing.",
-          zh: "是的。把您的網站給我們，我們會做出兩個即時版本——Classic Facelift 和 Growth Facelift。修改完、滿意了才付款。兩個都不喜歡？直接離開，不用付任何費用。",
+          en: "Yes. SwiftLift builds two live versions of your new website for free, a Classic Facelift and a Growth Facelift, and you only pay after your revisions, once you're happy. Don't love either? Walk away and pay nothing.",
+          zh: "可以。SwiftLift 會免費為您做出兩個即時版本的新網站：Classic Facelift 和 Growth Facelift。修改完、滿意了才付款。兩個都不喜歡？直接離開，不用付任何費用。",
         },
       },
       {
-        q: { en: "What do you need from me?", zh: "我需要提供什麼？" },
+        q: { en: "What do I need to get a website facelift?", zh: "網站改版需要準備什麼？" },
         a: {
-          en: "Just your website URL and email. We reuse your existing content and photos, so there's nothing to prepare.",
+          en: "To start a SwiftLift facelift you only need your current website URL and your email. We reuse your existing content and photos, so there's nothing to prepare.",
           zh: "只要網站網址和電子郵箱。我們會沿用您現有的內容和照片，您什麼都不用準備。",
         },
       },
@@ -90,7 +101,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         },
       },
       {
-        home: 6,
+        home: 8,
         q: { en: "How do I get the website I actually want?", zh: "怎樣才能得到我真正想要的網站？" },
         a: {
           en: "Tell us everything during your revision rounds — colors, layout, wording, photos, even \"A's colors with B's layout.\" The more complete your notes, the closer we get to your dream website. You get 2 full rounds, so send all your changes at once.",
@@ -109,6 +120,14 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
   {
     title: { en: "Pricing & Payment", zh: "價格與付款" },
     items: [
+      {
+        home: 2,
+        q: { en: "How much does a website facelift cost?", zh: "網站改版要多少錢？" },
+        a: {
+          en: "A SwiftLift website facelift costs $299 USD for the Classic Facelift or $499 USD for the Growth Facelift, and you only pay once you're happy. Hosting is free forever. Edits after launch are $45 each, or $135/year with the optional Care Plan.",
+          zh: "SwiftLift 網站改版的 Classic Facelift 是 $299 USD，Growth Facelift 是 $499 USD，滿意了才付款。主機託管永久免費。上線後每次修改 $45，或選購每年 $135 的 Care Plan。",
+        },
+      },
       {
         q: { en: "What's the difference between Classic and Growth?", zh: "Classic 和 Growth 有什麼差別？" },
         a: {
@@ -150,7 +169,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         },
       },
       {
-        home: 5,
+        home: 7,
         q: { en: "What if I need changes later? Can I reach you?", zh: "之後需要修改怎麼辦？找得到你們嗎？" },
         a: {
           en: "Always. Changes run through our automated system, so your requests are handled quickly — you're never stuck waiting on a busy freelancer who stopped replying. Edits are $45 each, or $135/year with the Care Plan (up to 2 small edits every month).",
@@ -198,9 +217,9 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
     title: { en: "After Launch", zh: "上線之後" },
     items: [
       {
-        q: { en: "Will I lose my Google ranking?", zh: "Google 排名會掉嗎？" },
+        q: { en: "Will a website redesign hurt my Google ranking?", zh: "網站改版會讓 Google 排名掉嗎？" },
         a: {
-          en: "We keep your page structure and basic SEO in place, and your new site loads faster on mobile, which Google likes. Advanced SEO is available as an add-on.",
+          en: "SwiftLift keeps your page structure and basic SEO in place when it redesigns your website. Your new site also loads faster on mobile, which Google likes. Advanced SEO is available as an add-on.",
           zh: "我們會保留頁面結構和基本 SEO，而且新網站在手機上載入更快，對 Google 更友善。進階 SEO 可另外加購。",
         },
       },
