@@ -102,6 +102,7 @@ Hard rules:
 - Output only the HTML document, from <!DOCTYPE html> to </html>. No markdown, no explanations.
 - All CSS in one <style> tag. You may load Google Fonts. At most a few lines of plain JS (mobile menu, hero slider). No frameworks, no external JS.
 - Use ONLY the business's real content given to you: real name, services, prices, hours, phone, email, address, areas served, team names, reviews. Rewrite copy so it reads well, but NEVER invent facts, prices, awards, numbers, testimonials, team members or addresses. If something isn't given, leave it out.
+- A client photo goes beside a named project, address, product model or person ONLY when its own description, or what you can plainly read in the photo, says it is that one. Otherwise tell that story without a photo, and use the photo somewhere that names nothing. The owner knows every one of these photos.
 - Images: use ONLY the image URLs listed as available, exactly as written. Never invent image URLs, never use stock or placeholder services.
 
 One idea
