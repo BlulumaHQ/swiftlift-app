@@ -156,7 +156,7 @@ async function brief(id: string) {
   if (s.logo) s.logo = ours.get(s.logo) || s.logo;
   const { cast = {}, notes = "" } = (await load(id)).row("A").qc || {};
   const size = (i: Any) => (i.w ? `${i.w}x${i.h}px${i.w < 900 ? ", too small for a hero" : ""}` : "size unknown");
-  const old = await screens("THEIR WEBSITE TODAY", p.source_url, "desktop", 4);
+  const old = await screens("THEIR WEBSITE TODAY", s.url || p.source_url, "desktop", 4);
   const content: Block[] = [...old];
   images.filter((i) => usable(i.src)).slice(0, 14).forEach((i) => content.push(txt(`IMAGE ${i.src} [${size(i)}] (alt: ${i.alt || "none"})`), imgUrl(i.src)));
   content.push(txt(`BUSINESS: ${p.business_name}
@@ -344,6 +344,10 @@ async function gotLook(id: string, v: string, n: number, out: Out) {
   const { row } = await load(id);
   const { looks = [], pics } = row(v).qc;
   const r = asJson(out.text) as { desktop: Side; phone: Side; fixes: string[] };
+  for (const s of [r.desktop, r.phone]) {
+    if (!Number(s.wow)) s.wow = Math.min(s.fresh, s.craft); // a mark left out must not spoil the sums
+    if (!row(v).qc.old?.length) s.beats_old = true; // their old site could not be pictured, so nothing to compare with
+  }
   const pass = passes(r.desktop) && passes(r.phone);
   const done = pass || n >= MAX_FIX;
   // Keep the best round, not the last one. The weaker screen decides.
@@ -468,7 +472,7 @@ Deno.serve(async (req) => {
     const ids: string[] = [];
     for (const x of (b.sites || []).slice(0, 12)) {
       const brand = x.brand === "swiftlift" ? "swiftlift" : "swiftsite";
-      const { data: p, error } = await db.from("projects").insert({ client_email: "sony@bluluma.com", client_name: "LAB TEST", business_name: x.business, source_url: x.website, brand, status: "previews_expired", source_app: "lab", project_type: "redesign", notes: "LAB TEST, not a real client" }).select("id").single();
+      const { data: p, error } = await db.from("projects").insert({ client_email: "sony@bluluma.com", client_name: "LAB TEST", business_name: x.business, source_url: /^https?:/i.test(x.website) ? x.website : `https://${x.website}`, brand, status: "previews_expired", source_app: "lab", project_type: "redesign", notes: "LAB TEST, not a real client" }).select("id").single();
       if (error) return json({ error: error.message, ids }, 500);
       await db.from("auto_previews").insert((brand === "swiftsite" ? ["A"] : ["A", "B"]).map((version) => ({ project_id: p.id, version, status: "building", model: DESIGN, qc: { engine: "studio", cast: x.cast || {}, notes: x.notes || "" }, started_at: new Date().toISOString() })));
       ids.push(p.id);
