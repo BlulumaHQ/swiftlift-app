@@ -1,6 +1,9 @@
-// Preview engine v2, lab copy. Builds homepage concepts the way the live flow will, but never emails anyone.
-//   run {secret, website, business} → project (status previews_expired, source_app "lab") → brief → build A+B → look → fix
-//   Every stage runs in its own invocation, so none hits the time limit. Viewed at swiftlift.app/pv/<projectId>/<A|B>.
+// Preview engine v3, lab copy. Builds homepage concepts the way the live flow will, but never emails anyone.
+//   run  {secret, website, business, brand} → project (status previews_expired, source_app "lab"); SwiftLift gets A+B, SwiftSite only A
+//   tick {secret} → collects finished model answers and moves every open version one step on. Call it about once a minute.
+//   Steps: brief → build → look → fix → look … Model calls go through the Message Batches API: half price, and nothing
+//   waits here, so the 2 s CPU and 400 s limits that used to kill builds no longer matter.
+//   Viewed at swiftlift.app/pv/<projectId>/<A|B>.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { liveImages, scrape } from "../_shared/scrape.ts";
 
@@ -10,54 +13,43 @@ const SELF = `${BASE}/functions/v1/preview-lab`;
 const db = createClient(BASE, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const DESIGN = "claude-opus-5-6"; // idea + page
 const JUDGE = "claude-sonnet-5-6"; // looks at the screenshots
-const PASS = 8;
 const MAX_FIX = 2;
-
-// The 400 s limit counts from when this machine started, not from the request, and machines are shared.
-const BOOT = Date.now();
-const left = () => 380 - (Date.now() - BOOT) / 1000;
 
 const cfg = async (k: string) => (await db.from("app_config").select("value").eq("key", k).maybeSingle()).data?.value ?? null;
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
+// deno-lint-ignore no-explicit-any
+type Any = any;
 type Block = { type: "text"; text: string } | { type: "image"; source: Record<string, string> };
 type Used = { model: string; inTok: number; outTok: number };
+type Out = Used & { text: string; stop: string };
 const txt = (text: string): Block => ({ type: "text", text });
 const imgUrl = (url: string): Block => ({ type: "image", source: { type: "url", url } });
 
-async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350, tries = 2): Promise<Used & { text: string; stop: string }> {
-  const until = Date.now() + Math.min(seconds, left()) * 1000;
+async function api(path: string, body?: unknown): Promise<Response> {
   const key = Deno.env.get("ANTHROPIC_API_KEY") || (await cfg("anthropic_api_key"));
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
+  const r = await fetch(path.startsWith("http") ? path : `https://api.anthropic.com/v1/messages/batches${path}`, {
+    method: body ? "POST" : "GET",
     headers: { "x-api-key": key!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model, max_tokens: max, stream: true, output_config: { effort }, system, messages: [{ role: "user", content }] }),
-    signal: AbortSignal.timeout(375000),
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(60000),
   });
-  if (!r.ok) {
-    const why = (await r.text()).slice(0, 400);
-    if (tries && (r.status >= 429 || /download the file/.test(why))) {
-      await new Promise((ok) => setTimeout(ok, 8000));
-      return await claude(model, effort, system, content, max, seconds, tries - 1);
-    }
-    throw new Error(`${model} ${r.status}: ${why}`);
-  }
-  let text = "", inTok = 0, outTok = 0, stop = "", buf = "";
-  for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
-    buf += part;
-    const lines = buf.split("\n");
-    buf = lines.pop()!;
-    for (const l of lines) {
-      if (!l.startsWith("data: ")) continue;
-      const e = JSON.parse(l.slice(6));
-      if (e.type === "message_start") inTok = e.message.usage.input_tokens;
-      if (e.type === "content_block_delta" && e.delta.type === "text_delta") text += e.delta.text;
-      if (e.type === "message_delta") { outTok = e.usage.output_tokens; stop = e.delta.stop_reason; }
-      if (e.type === "error") throw new Error(JSON.stringify(e.error));
-    }
-    if (Date.now() > until) { stop = "time"; outTok ||= Math.round(text.length / 3); break; }
-  }
-  return { text, inTok, outTok, stop, model };
+  if (!r.ok) throw new Error(`batches ${r.status}: ${(await r.text()).slice(0, 400)}`);
+  return r;
+}
+// Hand a question over; a later tick picks up the answer and gives it to AFTER[step].
+async function ask(id: string, v: string, step: string, n: number, model: string, effort: string, system: string, content: Block[], max: number) {
+  const params = { model, max_tokens: max, output_config: { effort }, system, messages: [{ role: "user", content }] };
+  const b = await (await api("", { requests: [{ custom_id: `${step}-${v}`, params }] })).json();
+  await save(id, v, { qc: { job: { batch: b.id, step, n, at: new Date().toISOString() } } });
+}
+async function answer(batch: string): Promise<Out | null> {
+  const b = await (await api(`/${batch}`)).json();
+  if (b.processing_status !== "ended") return null;
+  const line = JSON.parse((await (await api(b.results_url)).text()).trim().split("\n")[0]);
+  if (line.result.type !== "succeeded") throw new Error(`answer ${line.result.type}: ${JSON.stringify(line.result.error || {}).slice(0, 400)}`);
+  const m = line.result.message;
+  return { model: m.model, inTok: m.usage.input_tokens, outTok: m.usage.output_tokens, stop: m.stop_reason, text: m.content.filter((c: Any) => c.type === "text").map((c: Any) => c.text).join("") };
 }
 const asJson = (t: string) => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
 
@@ -73,24 +65,31 @@ async function screens(label: string, url: string, strategy: "desktop" | "mobile
 }
 
 const CRAFT = `CRAFT RULES (a page that breaks one is rejected)
-Brand
-- What must survive from the client: the logo exactly as it is, one signature colour taken from the logo, and the personality of the business. Everything else may and should change: proportions of colour, supporting colours, typefaces, scale, layout, motion. The old website is reference, not the brand.
-- One idea per page, taken from this client's own story, trade, place or name, and carried through hero, sections, details and footer. If the idea would still make sense with a competitor's logo on it, it is the wrong idea.
+Brand (the owner of the studio rejects pages mostly for this)
+- The logo sets the taste. Look at its colours, the weight and shape of its letters, and how formal or friendly it is. Everything on the page must look as if the same designer drew it. Fresh comes from layout, scale, space, photography and one good idea, NOT from loud colour or a novelty typeface.
+- Colour: only the logo's own colours and close relatives of them (a lighter tint, a deeper shade), plus white, soft neutrals and one dark. At least 60% of the page is white or a quiet neutral. Strong colour is for the hero shape, buttons and at most one full-width section besides the footer. Never several big blocks of saturated colour one after another. A colour the logo does not contain is allowed only as one small button accent that already appears on their signs, vehicles or photos.
+- Type: the headline face is a sibling of the logo lettering (geometric logo, geometric headline; classic serif logo, a serif or a very quiet sans). Never an extra-wide, ultra-black, bubbly, novelty or retro display face unless the logo itself is drawn that way. Put logo and headline side by side in your mind: if they argue, change the headline.
+- If they have no logo, set the business name in the header in the headline face, plain, one colour. Do not invent a mark.
+- One idea per page, taken from this client's own story, trade, place or name, quietly carried through the hero, one or two sections and the footer. If it would still make sense with a competitor's logo on it, it is the wrong idea. If it needs an odd-shaped panel in every section, it is too loud: use it in the hero and the footer only.
 - Carry the idea with their real photos, big type, colour fields and ONE simple shape (a frame, an arch, a band, a crop of the logo mark). Never draw illustrations, maps, rivers, landscapes, buildings or icons scenes in SVG: they look amateur and break.
-- The logo must be plainly readable. A logo with white or pale lettering goes on a dark header, a dark logo on a light header. No filters or boxes to rescue it.
+- The logo appears exactly as it is and must be plainly readable. A logo with white or pale lettering goes on a dark header, a dark logo on a light header. No filters or boxes to rescue it.
+Desktop and phone are two designs, and each must pass on its own
+- Design the phone page (390px) on purpose, not as a squeezed desktop: its own hero composition, its own photo crop (object-position on the subject), order of sections and type scale (h1 34 to 44px, h2 26 to 32px, body 16 to 17px, 20px side margin, 56 to 72px between sections).
+- The phone's first screen holds a slim header, headline, one line, button and a real part of a photo. A photo box always has an explicit aspect-ratio or height, so it can never collapse into an empty colour block.
+- On phones: no text panel over a photo that hides its subject, no two strongly coloured sections in a row, no table wider than the screen, no wall of cards. Long lists become short rows. No taller than about 9 screens.
 Hero
-- Desktop height clamp(540px,80svh,750px); on phones the headline, one line of copy and the button fit the first screen.
+- Desktop height clamp(540px,80svh,750px).
 - A slider when the client has two or more good photos: slide 1 is a designed composition of their best photo or logo mark, big type and the one shape; the later slides are full-width photos, each with its own headline, line and button. Every slide has its own reveal. 7 seconds each, 44px controls, all slides reachable without waiting.
 - A device used on slide 1 is not repeated on the photo slides, and not copied again by the section below.
 - The finished first screen is there within 0.6 seconds of loading, with no element flying in from off-screen.
 - Text never covers a face. Do not crop through lettering on signs in a photo. Give text a real gradient behind it, not a grey veil over the whole photo.
 Page
-- Homepage of a multi-page site: 6 to 8 sections, each a different layout. Never three equal icon cards. Photos large. Sections have designed backgrounds: colour fields to the edges, a pattern or a giant crop of a shape from the brand.
-- Type: two families from Google Fonts chosen for this trade. Never Fraunces, Playfair Display, Inter, Poppins, Montserrat, Roboto or DM Sans. Headline 44 to 110px on desktop, body 17 to 19px, nothing under 15px. No tracked uppercase labels above headings, no numbered eyebrows, no italic accent word.
-- Colour about 60/30/10. No gradients on text, no purple or blue glow, no glass cards, no cream with terracotta unless the logo is.
+- Homepage of a multi-page site: 6 to 8 sections, each a different layout. Never three equal icon cards. Photos large. One or two sections have a designed background (a tint of the logo colour, or a very large, faint crop of the logo mark); the others stay quiet.
+- Type: two families from Google Fonts. Never Fraunces, Playfair Display, Inter, Poppins, Montserrat, Roboto or DM Sans. Headline 44 to 88px on desktop, body 17 to 19px, nothing under 15px. No tracked uppercase labels above headings, no numbered eyebrows, no italic accent word.
+- No gradients on text, no purple or blue glow, no glass cards, no cream with terracotta unless the logo is.
 - Decoration never follows the visitor down the page or competes with the content. Movement lives in the hero, on hover and in one gentle reveal. Respect prefers-reduced-motion.
 - Footer is designed: a full-width closing scene that finishes the idea, with one strong line or a giant crop of a brand shape, then contact, links and credit. Never plain columns. Do not retype the logo in another font as a big wordmark.
-- Header logo 56 to 64px tall on desktop, 44 to 50px on phones, flex:none.
+- Header logo 56 to 64px tall on desktop, 44 to 50px on phones, flex:none; header no taller than 84px on desktop and 68px on phones.
 Facts
 - Only facts given. Never invent numbers, awards, reviews, names, dates or promises. If there are no reviews, there is no review section. If a person or place has no photo, leave the photo out by design; never a "coming soon" tile or empty box.
 - Headlines say what the customer gets, in plain confident words. No "elevate", "unlock", "seamless", "world-class", and no "not X, but Y".
@@ -99,8 +98,6 @@ Code
 - Content is visible without scroll events: reveals start visible if JS fails, and nothing important waits at opacity 0.
 - No horizontal overflow at 360px. Mobile menu works. Buttons 44px or taller. No loading="lazy". A headline never touches the text under it. No emoji, no lorem ipsum, no square-bracket notes.`;
 
-// deno-lint-ignore no-explicit-any
-type Any = any;
 async function load(id: string) {
   const { data: p } = await db.from("projects").select("*").eq("id", id).single();
   const { data: rows } = await db.from("auto_previews").select("*").eq("project_id", id);
@@ -110,7 +107,7 @@ async function save(id: string, v: string, patch: Record<string, Any>, used?: Us
   const { data } = await db.from("auto_previews").select("input_tokens,output_tokens,qc").eq("project_id", id).eq("version", v).single();
   const r = data as Any;
   const usage = [...(r.qc?.usage || []), ...(used ? [[used.model, used.inTok, used.outTok]] : [])];
-  const cost = usage.reduce((t: number, [m, i, o]: Any) => t + (m === DESIGN ? i * 4 + o * 20 : i * 2 + o * 10) / 1e6, 0);
+  const cost = usage.reduce((t: number, [m, i, o]: Any) => t + (m.startsWith(DESIGN) ? i * 2 + o * 10 : i + o * 5) / 1e6, 0);
   await db.from("auto_previews").update({
     ...patch,
     qc: { ...r.qc, ...(patch.qc || {}), usage },
@@ -127,6 +124,7 @@ const usable = (u?: string | null) => !!u && !/\.(svg|avif|ico)(\?|$)/i.test(u);
 // 1. Study the business and find two ideas that could belong to nobody else.
 async function brief(id: string) {
   const { p } = await load(id);
+  const two = p.brand !== "swiftsite";
   const s = await scrape(p.source_url);
   const images = (await liveImages(s.images)).filter((i) => i.ok).map(({ src, alt }) => ({ src, alt }));
   const old = await screens("THEIR WEBSITE TODAY", p.source_url, "desktop", 4);
@@ -147,20 +145,25 @@ ${s.pages.map((x) => `## ${x.title}\n${x.text}`).join("\n\n")}
 
 You are the creative director. Study the pictures before deciding anything. Return only JSON:
 {"logo":{"url":"the business's own main logo from the list, or null if none is usable. Never a partner, sub-brand or client logo","lettering":"light|dark|mixed","header":"header background colour it is readable on","colour":"signature hex from the logo"},
-"brand":{"personality":"3 plain adjectives","story":"the most specific true thing about them","old_look":"one sentence"},
+"brand":{"lettering":"describe the logo letters: serif or sans, weight, width, corners, mood","palette":["every hex in the logo, most used first"],"personality":"3 plain adjectives","story":"the most specific true thing about them","old_look":"one sentence"},
 "photos":[{"url":"","shows":"","focus":"where the face or subject sits, e.g. right third","quality":"hero|section|skip"}],
-"A":CONCEPT,"B":CONCEPT}
-CONCEPT = {"name":"","idea":"one sentence: the visual idea and where in their story it comes from","feel":"","colour":"hex values with roles and rough share of the page","fonts":["display","text"],"hero":"slide by slide, with exact headline, line, button","sections":["6 to 8 entries: layout, content, exact heading"],"details":"2 or 3 crafted details made from the idea","footer":"the closing scene"}
+"A":CONCEPT${two ? `,"B":CONCEPT` : ""}}
+CONCEPT = {"name":"","idea":"one sentence: the visual idea and where in their story it comes from","feel":"","colour":"hex values with roles and rough share of the page, each traced to the logo","fonts":["display","text"],"why_fonts":"what the display face shares with the logo lettering","phone":"how the phone first screen is composed, and its photo crop","hero":"slide by slide, with exact headline, line, button","sections":["6 to 8 entries: layout, content, exact heading"],"details":"2 or 3 crafted details made from the idea","footer":"the closing scene"}
 
-A is the calm, premium one. B sells: it asks what the visitor needs right under the hero, gives every service its own button, and ends in a short form. They must look like two different designers worked for the same client: different idea, typefaces, colour proportions, slide-1 composition, first photo, section layouts, headings and footer. One is mostly light, the other mostly dark or in a strong colour.
+${two ? `A is the calm, premium one. B sells: it asks what the visitor needs right under the hero, gives every service its own button, and ends in a short form. They must look like two different designers worked for the same client: different idea, typefaces, colour proportions, slide-1 composition, first photo, section layouts, headings and footer. Both keep to the logo's colours and character; they differ in idea, layout and proportion, never by one of them getting loud.` : `One concept only: calm, premium and clearly theirs, with an obvious way to call or ask for a quote in the hero.`}
 Before answering, test each concept: put a competitor's logo on it. If it still works, replace the idea.
 
 ${CRAFT}`));
-  const out = await claude(DESIGN, "medium", "You are an award-winning brand and web designer who hates templates.", content, 20000);
-  const base = { plan: asJson(out.text), site: { ...s, images }, old };
-  await save(id, "A", { qc: base }, out);
-  await save(id, "B", { qc: base });
-  await Promise.all(["A", "B"].map((v) => next({ action: "build", id, v })));
+  await save(id, "A", { qc: { site: { ...s, images }, old } });
+  await ask(id, "A", "brief", 0, DESIGN, "medium", "You are an award-winning brand and web designer, known for restraint: your pages look new and expensive, and unmistakably like the client.", content, 32000);
+}
+async function gotBrief(id: string, _v: string, _n: number, out: Out) {
+  const { row } = await load(id);
+  const { site, old } = row("A").qc;
+  const plan = asJson(out.text);
+  await save(id, "A", { qc: { plan, job: null } }, out);
+  if (row("B")) await save(id, "B", { qc: { plan, site, old } });
+  await Promise.all(["A", "B"].filter((v) => row(v)).map((v) => next({ action: "build", id, v })));
 }
 
 // 2. Write one page from its concept.
@@ -180,7 +183,7 @@ ${JSON.stringify(plan[v], null, 1)}
 LOGO: ${JSON.stringify(plan.logo)}
 BRAND: ${JSON.stringify(plan.brand)}
 
-A SECOND DESIGNER IS DOING THIS, so stay away from it: ${other.idea} Fonts: ${other.fonts.join(" + ")}. Hero: ${JSON.stringify(other.hero)}
+${other ? `A SECOND DESIGNER IS DOING THIS, so stay away from it: ${other.idea} Fonts: ${other.fonts.join(" + ")}. Hero: ${JSON.stringify(other.hero)}` : ""}
 
 IMAGE URLS YOU MAY USE (nothing else):
 ${site.images.map((i: Any) => i.src).join("\n")}
@@ -193,57 +196,71 @@ ${site.text}
 ${site.pages.map((x: Any) => `## ${x.title}\n${x.text}`).join("\n\n")}
 
 ${CRAFT}
-- The last line of the footer ends with: Design by <a href="https://swiftlift.app" target="_blank" rel="noopener">SwiftLift.app</a>
+- The last line of the footer ends with: ${p.brand === "swiftsite" ? `Website by <a href="https://swiftsite.ca" target="_blank" rel="noopener">SwiftSite</a>` : `Design by <a href="https://swiftlift.app" target="_blank" rel="noopener">SwiftLift.app</a>`}
 - Keep the document under 16,000 tokens.`));
-  const half = row(v).qc.half as string | undefined;
-  if (half) content.push(txt(`You already wrote the first part below and were cut off. Continue from the exact next character, no repetition, no comment, until </html>.\n\n${half}`));
-  const out = await claude(DESIGN, "low", "You are a senior web designer and front-end developer. Every page you make looks made for one client only.", content, 32000);
-  if (half) out.text = half + out.text;
-  if (out.stop === "time" && (row(v).qc.parts || 0) < 6) {
-    await save(id, v, { qc: { half: out.text, parts: (row(v).qc.parts || 0) + 1 } }, out);
-    return void (await next({ action: "build", id, v }));
-  }
-  await save(id, v, { qc: { half: null } });
+  await ask(id, v, "build", 0, DESIGN, "medium", "You are a senior web designer and front-end developer. Every page you make looks made for one client only.", content, 60000);
+}
+async function gotBuild(id: string, v: string, _n: number, out: Out) {
   await store(id, v, out);
   await next({ action: "look", id, v, n: 0 });
 }
-async function store(id: string, v: string, out: Used & { text: string; stop: string }) {
+async function store(id: string, v: string, out: Out) {
   const a = out.text.search(/<!DOCTYPE html/i), b = out.text.toLowerCase().lastIndexOf("</html>");
   if (a < 0 || b < a || out.stop === "max_tokens") throw new Error(`page cut off (${out.stop}, ${out.outTok})`);
   const html = out.text.slice(a, b + 7).replace(/<head([^>]*)>/i, `<head$1><meta name="robots" content="noindex, nofollow">`);
-  await save(id, v, { html, status: "building" }, out);
+  await save(id, v, { html, status: "building", qc: { job: null } }, out);
 }
 
-// 3. Look at the finished page like a customer would, on both screens, next to the old site.
+// 3. Look at the finished page like a customer would. Desktop and phone are judged apart and must both pass.
+const REF = `${BASE}/storage/v1/object/public/preview-assets/shots`;
+const APPROVED = [`${REF}/f9754f0f-199a-4aca-9c07-c30915ba6de3/desktop-1.jpg`, `${REF}/45439045-db63-4b78-8506-15680a555046/mobile-1.jpg`, `${REF}/45439045-db63-4b78-8506-15680a555046/mobile-2.jpg`];
+const REJECTED = [`${REF}/8400dc00-f709-4210-8b45-f46557adcf55/mobile-1.jpg`, `${REF}/8400dc00-f709-4210-8b45-f46557adcf55/mobile-4.jpg`, `${REF}/325e3158-00e6-4f56-9f16-f1c0193ba0cd/mobile-1.jpg`];
 async function look(id: string, v: string, n: number) {
   const { p, row } = await load(id);
-  const { plan, looks = [], old = [] } = row(v).qc;
+  const { plan, old = [], pics = {} } = row(v).qc;
   const url = `https://swiftlift.app/pv/${id}/${v}?n=${n}-${Date.now()}`;
-  const d = await screens("NEW PAGE desktop", url, "desktop", 8);
-  const m = await screens("NEW PAGE phone", url, "mobile", 7);
-  if (!d.length || !m.length) throw new Error("could not take the pictures");
-  const c: Block[] = [...d, ...m, ...(Array.isArray(old) ? old.slice(0, 4).map((b: Any) => (b.type === "text" ? txt(b.text.replace("THEIR WEBSITE TODAY", "THEIR OLD SITE")) : b)) : [])];
+  // A picture that fails is tried again at the next tick; the one that worked is kept.
+  for (const [k, label, max] of [["desktop", "NEW PAGE desktop", 8], ["mobile", "NEW PAGE phone", 9]] as const) {
+    if (!pics[k]?.length) pics[k] = await screens(label, url, k, max);
+  }
+  await save(id, v, { qc: { pics } });
+  if (!pics.desktop?.length || !pics.mobile?.length) {
+    const waits = (row(v).qc.waits || 0) + 1;
+    if (waits > 8) throw new Error("could not take the pictures");
+    return void (await save(id, v, { qc: { waits, job: { retry: "look", n, at: new Date().toISOString() } } }));
+  }
+  const c: Block[] = [];
+  APPROVED.forEach((u, i) => c.push(txt(`REFERENCE ${i + 1}: another client's page the studio owner APPROVED (blue logo, blue page, headline close to the logo lettering, quiet background)`), imgUrl(u)));
+  REJECTED.forEach((u, i) => c.push(txt(`REFERENCE ${i + 4}: a page the studio owner REJECTED (colour too bold, typeface does not go with the logo)`), imgUrl(u)));
+  c.push(...pics.desktop, ...pics.mobile, ...(Array.isArray(old) ? old.slice(0, 4).map((b: Any) => (b.type === "text" ? txt(b.text.replace("THEIR WEBSITE TODAY", "THEIR OLD SITE")) : b)) : []));
   if (usable(plan.logo?.url)) c.push(txt("THE REAL LOGO:"), imgUrl(plan.logo.url));
   c.push(txt(`You are the design director who decides if this goes to ${p.business_name}. Be hard to please. The concept was: ${plan[v].idea}
-Judge only what the pictures show. Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine.
-"stop" lists basic errors that may never reach a client: logo missing, wrong, unreadable against its background or too small; text unreadable or covering a face; overlapping, cut-off or overflowing text; broken or missing image; big empty holes.
-Scores 1 to 10 (8 = a good studio would sign it, 5 = template): fresh (beside the old site it is plainly new), brand (cover the logo and it is still clearly this business), craft (layout, type, spacing, footer), calm (decoration does not fight the content).
-Return only JSON: {"stop":[],"fresh":0,"brand":0,"craft":0,"calm":0,"fixes":["the 3 to 6 changes that matter most, concrete, with where"]}`));
-  const out = await claude(JUDGE, "medium", "You review website designs. You are precise and never flatter.", c, 9000);
-  const r = asJson(out.text);
-  const marks = [r.fresh, r.brand, r.craft, r.calm] as number[];
-  const pass = !r.stop.length && Math.min(...marks) >= 7 && marks.reduce((a, b) => a + b) / 4 >= PASS - 0.5;
+Judge only the NEW PAGE pictures, and judge the desktop page and the phone page separately, as if they were two pieces of work. A good desktop page never makes up for a weak phone page.
+Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine.
+"stop" lists basic errors that may never reach a client: logo missing, wrong, unreadable against its background or too small; text unreadable or covering a face or the subject of a photo; overlapping, cut-off or overflowing text; broken or missing image; empty holes or plain colour blocks where a photo should be; colours that clash with the logo.
+Scores 1 to 10 (8 = a good studio would sign it, 5 = template), for each screen: match (colour and typeface belong to this logo; compare with the references), fresh (beside the old site it is plainly new), craft (layout, type, spacing, footer), calm (nothing shouts, colour is under control).
+Return only JSON: {"desktop":{"stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"phone":{"stop":[],"match":0,"fresh":0,"craft":0,"calm":0},"fixes":["the 3 to 7 changes that matter most, concrete, each starting with Desktop:, Phone: or Both:"]}`));
+  await ask(id, v, "look", n, JUDGE, "medium", "You review website designs. You are precise and never flatter.", c, 16000);
+}
+type Side = { stop: string[]; match: number; fresh: number; craft: number; calm: number };
+const marks = (s: Side) => [s.match, s.fresh, s.craft, s.calm];
+const sum = (s: Side) => marks(s).reduce((a, b) => a + b);
+const passes = (s: Side) => !s.stop.length && Math.min(...marks(s)) >= 7 && sum(s) / 4 >= 7.5;
+async function gotLook(id: string, v: string, n: number, out: Out) {
+  const { row } = await load(id);
+  const { looks = [], pics } = row(v).qc;
+  const r = asJson(out.text) as { desktop: Side; phone: Side; fixes: string[] };
+  const pass = passes(r.desktop) && passes(r.phone);
   const done = pass || n >= MAX_FIX;
-  // Keep the best round, not the last one.
-  const score = marks.reduce((a, b) => a + b) - 2 * r.stop.length;
-  const best = row(v).qc.best as { score: number; html: string } | undefined;
+  // Keep the best round, not the last one. The weaker screen decides.
+  const worth = (s: Side) => sum(s) - 2 * s.stop.length;
+  const score = Math.min(worth(r.desktop), worth(r.phone)) + (worth(r.desktop) + worth(r.phone)) / 100;
+  const best = row(v).qc.best as { score: number; html: string; n: number } | undefined;
   const html = row(v).html as string;
-  const keep = !best || score >= best.score ? { score, html } : best;
-  if (done && keep.html !== html) await save(id, v, { html: keep.html });
-  await save(id, v, { qc: { best: done ? null : keep } });
+  const keep = pass || !best || score >= best.score ? { score, html, n } : best;
   await save(id, v, {
-    qc: { looks: [...looks, { n, ...r, pass }], shots: [...d, ...m] },
-    ...(done ? { status: pass ? "ready" : "failed", error: pass ? null : JSON.stringify(r).slice(0, 900), finished_at: new Date().toISOString() } : {}),
+    ...(done ? { html: keep.html, status: pass ? "ready" : "failed", error: pass ? null : JSON.stringify(r).slice(0, 900), finished_at: new Date().toISOString() } : {}),
+    qc: { looks: [...looks, { n, ...r, pass }], shots: [...pics.desktop, ...pics.mobile], pics: {}, waits: 0, job: null, best: done ? { score: keep.score, n: keep.n } : keep },
   }, out);
   if (!done) await next({ action: "fix", id, v, n: n + 1 });
 }
@@ -255,8 +272,9 @@ async function fix(id: string, v: string, n: number) {
   const last = qc.looks.at(-1);
   const c: Block[] = [...(qc.shots || [])];
   c.push(txt(`The design director sent your page back.
-MUST FIX: ${JSON.stringify(last.stop)}
-SCORES: fresh ${last.fresh}, brand ${last.brand}, craft ${last.craft}, calm ${last.calm} (needs an average of 7.5, nothing under 7)
+Desktop and phone must each pass on their own: no errors, nothing under 7, an average of 7.5.
+DESKTOP: ${JSON.stringify(last.desktop)}
+PHONE: ${JSON.stringify(last.phone)}
 CHANGES: ${JSON.stringify(last.fixes)}
 Concept: ${qc.plan[v].idea}
 Logo: ${JSON.stringify(qc.plan.logo)}
@@ -272,44 +290,60 @@ ${CRAFT}
 
 CURRENT PAGE
 ${html}`));
-  const out = await claude(DESIGN, "low", "You are a senior web designer and front-end developer.", c, 40000);
+  await ask(id, v, "fix", n, DESIGN, "medium", "You are a senior web designer and front-end developer.", c, 60000);
+}
+async function gotFix(id: string, v: string, n: number, out: Out) {
+  const { row } = await load(id);
+  const { html, qc } = row(v);
   let page = html as string, ok = 0, missed = 0;
   for (const e of out.text.matchAll(/<{7} FIND\n([\s\S]*?)\n={7}\n([\s\S]*?)\n?>{7} END/g)) {
     if (page.split(e[1]).length === 2) { page = page.replace(e[1], () => e[2]); ok++; } else missed++;
   }
   if (!ok) throw new Error(`no edit applied (${missed} missed, ${out.stop})`);
-  await save(id, v, { html: page, qc: { edits: [...(qc.edits || []), { n, ok, missed }] } }, out);
+  await save(id, v, { html: page, qc: { job: null, edits: [...(qc.edits || []), { n, ok, missed }] } }, out);
   await next({ action: "look", id, v, n });
+}
+
+const AFTER: Record<string, (id: string, v: string, n: number, out: Out) => Promise<void>> = { brief: gotBrief, build: gotBuild, look: gotLook, fix: gotFix };
+const STEP: Record<string, (id: string, v: string, n: number) => Promise<void>> = { brief: (id) => brief(id), build: (id, v) => build(id, v), look, fix };
+
+// One version, one move: pick up its answer if it is there.
+async function collect(id: string, v: string) {
+  const { row } = await load(id);
+  const qc = row(v)?.qc, job = qc?.job;
+  if (!job || job.taken) return;
+  const out = job.retry ? null : await answer(job.batch);
+  if (!job.retry && !out) return;
+  // Two ticks may see the same answer; only the one that marks it goes on.
+  const { data } = await db.from("auto_previews").update({ qc: { ...qc, job: { ...job, taken: true } } }).eq("project_id", id).eq("version", v).eq("qc->job->>at", job.at).is("qc->job->taken", null).select("version");
+  if (!data?.length) return;
+  if (job.retry) await STEP[job.retry](id, v, job.n);
+  else await AFTER[job.step](id, v, job.n, out!);
 }
 
 Deno.serve(async (req) => {
   const b = await req.json().catch(() => ({}));
   const secret = await cfg("ingest_secret");
   if (!secret || b.secret !== secret) return json({ error: "unauthorized" }, 401);
-  if (b.action === "redo") {
-    EdgeRuntime.waitUntil(next({ action: b.step, id: b.id, v: b.v, n: 0 }));
-    return json({ ok: true });
-  }
   if (b.action === "run") {
-    const { data: p, error } = await db.from("projects").insert({ client_email: "sony@bluluma.com", client_name: "LAB TEST", business_name: b.business, source_url: b.website, brand: "swiftlift", status: "previews_expired", source_app: "lab", project_type: "redesign", notes: "LAB TEST, not a real client" }).select("id").single();
+    const brand = b.brand === "swiftsite" ? "swiftsite" : "swiftlift";
+    const { data: p, error } = await db.from("projects").insert({ client_email: "sony@bluluma.com", client_name: "LAB TEST", business_name: b.business, source_url: b.website, brand, status: "previews_expired", source_app: "lab", project_type: "redesign", notes: "LAB TEST, not a real client" }).select("id").single();
     if (error) return json({ error: error.message }, 500);
-    await db.from("auto_previews").insert(["A", "B"].map((version) => ({ project_id: p.id, version, status: "building", model: DESIGN, qc: {}, started_at: new Date().toISOString() })));
-    EdgeRuntime.waitUntil(next({ action: "brief", id: p.id }));
+    await db.from("auto_previews").insert((brand === "swiftsite" ? ["A"] : ["A", "B"]).map((version) => ({ project_id: p.id, version, status: "building", model: DESIGN, qc: {}, started_at: new Date().toISOString() })));
+    EdgeRuntime.waitUntil(next({ action: "brief", id: p.id, v: "A" }));
     return json({ ok: true, id: p.id });
   }
-  const jobs: Record<string, () => Promise<unknown>> = { brief: () => brief(b.id), build: () => build(b.id, b.v), look: () => look(b.id, b.v, b.n), fix: () => fix(b.id, b.v, b.n) };
-  const job = jobs[b.action];
-  if (!job) return json({ error: "unknown action" }, 400);
-  // Too little time left on this machine: hand the step to a fresh one.
-  if (left() < (b.action === "build" ? 150 : 330) && (b.hop || 0) < 40) {
-    EdgeRuntime.waitUntil(new Promise((ok) => setTimeout(ok, 6000)).then(() => next({ ...b, hop: (b.hop || 0) + 1 })));
-    return json({ ok: true, moved: true });
+  if (b.action === "tick") {
+    const { data } = await db.from("auto_previews").select("project_id,version").eq("status", "building").not("qc->job->>at", "is", null).limit(20);
+    EdgeRuntime.waitUntil(Promise.all((data || []).map((r: Any) => next({ action: "collect", id: r.project_id, v: r.version }))));
+    return json({ ok: true, open: data?.length || 0 });
   }
+  const v = b.v || "A";
+  const job = b.action === "collect" ? () => collect(b.id, v) : STEP[b.action] ? () => STEP[b.action](b.id, v, b.n || 0) : null;
+  if (!job) return json({ error: "unknown action" }, 400);
   EdgeRuntime.waitUntil(job().catch(async (e) => {
     console.error("[lab]", b.action, e);
-    let q = db.from("auto_previews").update({ status: "failed", error: `${b.action}: ${String(e?.message || e)}`.slice(0, 900), finished_at: new Date().toISOString() }).eq("project_id", b.id);
-    if (b.v) q = q.eq("version", b.v);
-    await q;
+    await db.from("auto_previews").update({ status: "failed", error: `${b.action}: ${String(e?.message || e)}`.slice(0, 900), finished_at: new Date().toISOString() }).eq("project_id", b.id).eq("version", v);
   }));
   return json({ ok: true });
 });
