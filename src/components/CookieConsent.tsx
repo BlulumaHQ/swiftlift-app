@@ -43,11 +43,14 @@ const CookieConsent = () => {
 
   if (!visible) return null;
 
+  // Preview pages have their own bar at the bottom of the screen on phones; the banner must not cover its button.
+  const onTop = window.location.pathname.startsWith("/preview");
+
   return (
     <>
       {/* Banner */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-[9999] animate-in fade-in slide-in-from-bottom-4 duration-500"
+        className={cn("fixed left-0 right-0 z-[9999] animate-in fade-in duration-500", onTop ? "top-0 lg:top-auto lg:bottom-0" : "bottom-0 slide-in-from-bottom-4")}
         style={{ background: "#fff", borderTop: "1px solid #E5E7EB", boxShadow: "0 -2px 10px rgba(0,0,0,0.05)" }}
       >
         <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-row items-center justify-between gap-3">

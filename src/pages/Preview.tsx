@@ -92,54 +92,56 @@ const Viewer = ({ gate, projectId, initial }: { gate: Gate; projectId: string; i
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-neutral-900">
-      <div className="z-10 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-neutral-900 px-3 py-2 text-white shadow-lg md:flex-nowrap md:px-5 md:py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-neutral-900">Concept style only</span>
+      {/* Desktop: one bar on top. Phone and tablet: one bar at the bottom — time left, then A/B on the left and the button on the right. */}
+      <div className="z-10 order-2 flex shrink-0 flex-col gap-2 bg-neutral-900 px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-white shadow-[0_-6px_24px_rgba(0,0,0,.25)] lg:order-none lg:flex-row lg:items-center lg:gap-4 lg:px-5 lg:py-2.5 lg:shadow-lg">
+        <div className="flex min-w-0 items-center justify-between gap-3 lg:flex-1 lg:justify-start">
+          <span className="whitespace-nowrap text-[12px] font-semibold text-amber-400 lg:rounded-full lg:bg-amber-400 lg:px-2.5 lg:py-1 lg:text-[11px] lg:font-bold lg:uppercase lg:tracking-wide lg:text-neutral-900">Concept style only</span>
           <span className="hidden truncate text-sm text-white/75 lg:inline">Homepage concept. After you choose, we build every page and refine it with you.</span>
+          {left && (
+            <div className="flex items-baseline gap-1.5 whitespace-nowrap text-[13px] lg:ml-auto lg:text-sm">
+              <span className="text-white/60">Closes in</span>
+              <span className="font-semibold tabular-nums">{left}</span>
+            </div>
+          )}
         </div>
-        {left && (
-          <div className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-xs md:ml-4 md:text-sm">
-            <span className="text-white/60">Closes in</span>
-            <span className="font-mono font-semibold tabular-nums">{left}</span>
-          </div>
-        )}
-        <div className={`flex w-full items-center gap-2 md:w-auto ${left ? "md:ml-4" : "md:ml-auto"}`}>
+        <div className="flex items-center gap-2">
           {gate.hasB && (
-            <div className="flex shrink-0 rounded-lg bg-white/10 p-0.5" role="tablist" aria-label="Choose a version">
+            <div className="flex shrink-0 rounded-full bg-white/10 p-0.5" role="tablist" aria-label="Choose a version">
               {(["A", "B"] as const).map((x) => (
                 <button
                   key={x}
                   role="tab"
                   aria-selected={v === x}
+                  aria-label={`Version ${x}`}
                   onClick={() => setV(x)}
-                  className={`rounded-md px-3 py-1.5 text-sm font-semibold transition ${v === x ? "bg-white text-neutral-900" : "text-white/80 hover:text-white"}`}
+                  className={`min-h-10 min-w-11 rounded-full px-3 text-sm font-semibold transition lg:min-h-9 ${v === x ? "bg-white text-neutral-900" : "text-white/80 hover:text-white"}`}
                 >
-                  Version {x}
+                  <span className="hidden lg:inline">Version </span>{x}
                 </button>
               ))}
             </div>
           )}
-          <a href={src} target="_blank" rel="noopener" title="Open full page" className="hidden shrink-0 rounded-lg p-2 text-white/70 hover:text-white md:inline-flex">
+          <a href={src} target="_blank" rel="noopener" title="Open full page" className="hidden shrink-0 rounded-lg p-2 text-white/70 hover:text-white lg:inline-flex">
             <ExternalLink size={16} />
           </a>
           {gate.paid ? (
-            <a href={gate.reviewUrl} className="ml-auto whitespace-nowrap rounded-lg bg-white px-4 py-2 text-sm font-bold text-neutral-900 md:ml-0">
+            <a href={gate.reviewUrl} className="ml-auto inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-white px-5 text-sm font-bold text-neutral-900 lg:min-h-10">
               Back to my project
             </a>
           ) : (
             <button
               onClick={choose}
               disabled={busy}
-              className="ml-auto inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-white px-4 py-2 text-sm font-bold text-neutral-900 shadow disabled:opacity-60 md:ml-0"
+              className="ml-auto inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-sm font-bold text-neutral-900 disabled:opacity-60 lg:min-h-10"
             >
               {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-              {gate.hasB ? `Choose This One (${v})` : "Choose This One"}
+              Choose This One{gate.hasB && <span className="hidden sm:inline">({v})</span>}
             </button>
           )}
         </div>
         {err && <p className="w-full text-xs text-red-300">{err}</p>}
       </div>
-      <iframe key={src} src={src} title={`Homepage concept ${v}`} className="w-full flex-1 border-0 bg-white" />
+      <iframe key={src} src={src} title={`Homepage concept ${v}`} className="order-1 min-h-0 w-full flex-1 border-0 bg-white lg:order-none" />
     </div>
   );
 };

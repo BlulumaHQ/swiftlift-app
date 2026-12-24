@@ -60,7 +60,7 @@ function pageText(doc: ReturnType<DOMParser["parseFromString"]>, cap: number): s
 function bestSrc(el: Element, base: string): string {
   const srcset = el.getAttribute("srcset") || el.getAttribute("data-srcset") || "";
   if (srcset) {
-    const last = srcset.split(",").map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).pop();
+    const last = srcset.split(/,\s+/).map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).pop();
     if (last) return abs(last, base);
   }
   const s = el.getAttribute("data-src") || el.getAttribute("data-lazy-src") || el.getAttribute("src") || "";

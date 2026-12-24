@@ -25,11 +25,11 @@ const JOURNEY = `${SUPABASE_URL}/functions/v1/client-journey`;
 const db = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const MODEL = "claude-sonnet-5-5";
-const MAX_TOKENS = 20000;
+const MODEL = "claude-sonnet-5-6";
+const MAX_TOKENS = 32000;
 // Estimate only (USD per million tokens) — for the AI cost ledger.
-const PRICE_IN = 3;
-const PRICE_OUT = 15;
+const PRICE_IN = 2;
+const PRICE_OUT = 10;
 const WATCH_SECONDS = 390; // a build still running after this is treated as failed
 
 const VIEW_HOST: Record<Brand, string> = { swiftlift: "https://swiftlift.app", swiftsite: "https://swiftsite.ca" };
@@ -119,6 +119,8 @@ const abs = (src: string, base: string) => {
     return "";
   }
 };
+// Badges of other organizations are never the business's own logo.
+const PARTNER = /\b(icbc|bbb|better business|visa|mastercard|amex|interac|paypal|facebook|instagram|google|yelp|houzz|flag)\b/i;
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
 function pageText(doc: ReturnType<DOMParser["parseFromString"]>, cap: number): string {
@@ -135,14 +137,18 @@ function pageText(doc: ReturnType<DOMParser["parseFromString"]>, cap: number): s
   return out.filter((t) => (seen.has(t) ? false : (seen.add(t), true))).join("\n").slice(0, cap);
 }
 
+// Wix serves resized copies; the address without "/v1/..." is the file the owner uploaded.
+const original = (u: string) => u.replace(/^(https:\/\/static\.wixstatic\.com\/media\/[^/]+)\/v1\/.*$/, "$1");
+
 function bestSrc(el: Element, base: string): string {
   const srcset = el.getAttribute("srcset") || el.getAttribute("data-srcset") || "";
   if (srcset) {
-    const last = srcset.split(",").map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).pop();
-    if (last) return abs(last, base);
+    // Split on ", " only: Wix and Cloudinary addresses have commas inside them.
+    const last = srcset.split(/,\s+/).map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).pop();
+    if (last) return original(abs(last, base));
   }
   const s = el.getAttribute("data-src") || el.getAttribute("data-lazy-src") || el.getAttribute("src") || "";
-  return s && !s.startsWith("data:") ? abs(s, base) : "";
+  return s && !s.startsWith("data:") ? original(abs(s, base)) : "";
 }
 
 async function scrape(siteUrl: string): Promise<Scraped> {
@@ -170,9 +176,18 @@ async function scrape(siteUrl: string): Promise<Scraped> {
     const el = n as Element;
     const src = bestSrc(el, base);
     const hint = `${el.getAttribute("alt") || ""} ${el.getAttribute("class") || ""} ${el.getAttribute("id") || ""} ${src}`;
-    if (!logo && /logo/i.test(hint)) logo = src;
+    if (!logo && /logo/i.test(hint) && !PARTNER.test(hint)) logo = src;
     addImg(src, el.getAttribute("alt") || "");
   });
+  // The picture in the page header is the business's own logo, whatever the file is called.
+  for (const n of doc.querySelectorAll("header img, #SITE_HEADER img, .header img")) {
+    const el = n as Element;
+    const src = bestSrc(el, base);
+    if (src && !PARTNER.test(`${el.getAttribute("alt") || ""} ${src}`)) {
+      logo = src;
+      break;
+    }
+  }
   for (const m of raw.matchAll(/url\((['"]?)(https?:\/\/[^'")]+?\.(?:jpe?g|png|webp)(?:\?[^'")]*)?)\1\)/gi)) addImg(m[2]);
   const og = doc.querySelector('meta[property="og:image"]')?.getAttribute("content");
   if (og) addImg(abs(og, base), "og image");
@@ -258,17 +273,53 @@ async function scrape(siteUrl: string): Promise<Scraped> {
   };
 }
 
-// Only keep images that actually load (and are big enough to matter).
-async function liveImages(list: { src: string; alt: string }[]): Promise<{ src: string; alt: string; ok: boolean }[]> {
+type Pic = { src: string; alt: string; ok: boolean; w: number; h: number };
+
+// Width and height from the first bytes of a PNG, GIF, WebP or JPEG (0 when unknown).
+export function pixelSize(b: Uint8Array): [number, number] {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const tag = (i: number, n: number) => String.fromCharCode(...b.subarray(i, i + n));
+  if (b.length > 30) {
+    if (tag(1, 3) === "PNG") return [v.getUint32(16), v.getUint32(20)];
+    if (tag(0, 3) === "GIF") return [v.getUint16(6, true), v.getUint16(8, true)];
+    if (tag(0, 4) === "RIFF" && tag(8, 4) === "WEBP") {
+      if (tag(12, 4) === "VP8X") return [1 + (b[24] | (b[25] << 8) | (b[26] << 16)), 1 + (b[27] | (b[28] << 8) | (b[29] << 16))];
+      if (tag(12, 4) === "VP8L") return [1 + (((b[22] & 0x3f) << 8) | b[21]), 1 + (((b[24] & 0xf) << 10) | (b[23] << 2) | (b[22] >> 6))];
+      return [v.getUint16(26, true) & 0x3fff, v.getUint16(28, true) & 0x3fff];
+    }
+    if (b[0] === 0xff && b[1] === 0xd8) {
+      for (let i = 2; i + 9 < b.length && b[i] === 0xff; i += 2 + v.getUint16(i + 2)) {
+        const m = b[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [v.getUint16(i + 7), v.getUint16(i + 5)];
+      }
+    }
+  }
+  return [0, 0];
+}
+
+// Keep images that load, with their real size, so a small old picture is never stretched.
+async function liveImages(list: { src: string; alt: string }[]): Promise<Pic[]> {
   return await Promise.all(
     list.map(async (i) => {
+      const dead = { ...i, ok: false, w: 0, h: 0 };
       try {
-        const r = await fetch(i.src, { method: "GET", headers: { "User-Agent": UA, Range: "bytes=0-2047" }, signal: AbortSignal.timeout(8000) });
-        const ct = r.headers.get("content-type") || "";
-        r.body?.cancel();
-        return { ...i, ok: (r.ok || r.status === 206) && ct.startsWith("image/") };
+        const r = await fetch(i.src, { headers: { "User-Agent": UA, Range: "bytes=0-65535" }, signal: AbortSignal.timeout(8000) });
+        if (!(r.ok || r.status === 206) || !(r.headers.get("content-type") || "").startsWith("image/")) return r.body?.cancel(), dead;
+        const reader = r.body!.getReader();
+        let head = new Uint8Array(0);
+        while (head.length < 65536) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const joined = new Uint8Array(head.length + value.length);
+          joined.set(head);
+          joined.set(value, head.length);
+          head = joined;
+        }
+        reader.cancel().catch(() => {});
+        const [w, h] = pixelSize(head);
+        return { ...i, ok: !(w && w < 60), w, h };
       } catch {
-        return { ...i, ok: false };
+        return dead;
       }
     }),
   );
@@ -278,7 +329,7 @@ async function liveImages(list: { src: string; alt: string }[]): Promise<{ src: 
 const STYLE: Record<string, string> = {
   swiftlift_A: `VERSION A · "Launch Ready" facelift.
 Keep the business's own identity (its logo, colours and tone) and make it look current, calm and premium.
-Clean editorial layout, generous whitespace, strong typography pairing, clear services overview, about teaser, contact block.`,
+Clean editorial layout, generous whitespace, strong typography, clear services overview, about teaser.`,
   swiftlift_B: `VERSION B · "Sales Focused" conversion layout. It must look clearly different from a plain facelift.
 Bold hero with one clear primary call to action (call / book / get a quote) and a secondary one,
 a trust strip right under the hero (years in business, service area, licences or guarantees — ONLY facts found in the content),
@@ -296,20 +347,51 @@ Hard rules:
 - Output only the HTML document, from <!DOCTYPE html> to </html>. No markdown, no explanations.
 - All CSS in one <style> tag. You may load Google Fonts. At most a few lines of plain JS (mobile menu, hero slider). No frameworks, no external JS.
 - Use ONLY the business's real content given to you: real name, services, prices, hours, phone, email, address, areas served, team names, reviews. Rewrite copy so it reads well, but NEVER invent facts, prices, awards, numbers, testimonials, team members or addresses. If something isn't given, leave it out.
-- Images: use ONLY the image URLs listed as available, exactly as written. Never invent image URLs, never use stock or placeholder services. If there are few photos, use colour blocks, soft gradients and subtle patterns instead.
-- The logo URL, when given, goes in the header at a generous size (about 56–72px tall on desktop, 44–52px on mobile). Never shrink it.
-- Header: logo + navigation links to the site's real page names (href="#"), plus a call-to-action button. Mobile: hamburger menu that works; keep the main call button visible.
-- Hero: full width. If there are 2+ good photos, a simple auto-advancing full-bleed photo slider (CSS/JS, 5s) with a readable overlay; otherwise a strong typographic hero.
-- Sections link to inner pages with "Learn more" style links (href="#"), teasing content rather than dumping every detail.
+- Images: use ONLY the image URLs listed as available, exactly as written. Never invent image URLs, never use stock or placeholder services.
+
+One idea
+- Before writing, find one visual idea that comes from this business's own trade, place or story, and carry it through hero, sections and footer with big type, colour fields and ONE simple shape or line. If it would still make sense with a competitor's name on it, find a better one. Do not explain the idea on the page.
+
+Blurry pictures make the whole site look old
+- Every image is listed with its real pixel size. Never show a picture wider than its own pixel width. Under 900px wide is not a hero photo or a full-width photo; under 400px is a small detail at most, or leave it out.
+- If no photo is large enough, the hero is typographic: a strong colour field, very large type and the one shape. That is better than a stretched photo.
+- Badges and logos of other organizations (insurers, associations, awards, brands): show the image only if it is at least 400px wide, at half its pixel width or less. Otherwise write the accreditation as well-set text. Never redraw anyone's logo.
+
+Logo
+- Logo URL given: use that file in the header, untouched, 48–60px tall on desktop and 34–44px on phones (a wide wordmark: 220–280px wide on desktop, 160–200px on phones), flex:none, width and height:auto set so it is never squeezed or cropped. Keep it readable: a dark logo on a light header, a pale logo on a dark one.
+- No logo URL: set the business name in one well-chosen typeface. Never draw a symbol, icon or mark for them.
+
+Header
+- Desktop: logo, links to the site's real page names (href="#"), one button. The phone number stays on one line (white-space:nowrap).
+- Phones: logo on the left, then a round 46px call button with only a phone icon (aria-label with the number), then the menu button. Never the full number in the phone header. The menu works.
+
+Hero (this decides the sale)
+- Desktop height clamp(540px,78svh,740px). On phones the headline, one short line and the button fit the first screen.
+- Headline: what the customer gets, in 3 to 7 plain words, 72–140px on desktop and 50–72px on phones, line-height under 1.
+- With two or more large photos: 3 slides, each with its own photo, headline, line and button, each with a different reveal (clip-path wipe, rise, angled sweep), 7 seconds, 44px controls. Slide 1 is a designed composition: the headline has its own clear area and never covers a face or the subject.
+- With fewer: one designed typographic hero with a slow or pointer-driven detail made from the idea.
+- The first screen is complete the moment the page loads.
+
+Sections
+- 6 to 8 sections, each with a different layout. No row of identical icon cards, no small uppercase label above headings, no card with a coloured stripe on one side, no slanted button corners.
+- Services as large rows, a split with a photo, or a big list. Link to inner pages with short links (href="#").
+- Awards older than ten years: say it once, calmly, never as the main selling point.
+
+Footer (designed, not four columns on black)
+- A full-width closing scene that finishes the idea: one strong line, then the phone number or main action set as large as the width allows, then address, hours, contact and page links, then the credit.
+
+Type and colour
+- Two Google Fonts chosen for this trade. Not Inter, Roboto, Poppins, Montserrat, Playfair Display, DM Sans, Barlow or Oswald. Body 17–19px, nothing under 15px.
+- About 60/30/10. One signature colour from their logo. No text gradients, no glow, no glass cards, no decorative background stripes.
 - Fully responsive (test mentally at 390px, 768px, 1440px). No horizontal scrolling. Text contrast must be readable everywhere.
-- Small industry-specific touches (icons drawn with inline SVG, bullet glyphs, button shapes, background patterns) so it does not feel like a template.
+- One pointer or hover detail made from the idea. Respect prefers-reduced-motion, and keep everything visible if scripts fail.
 - No emoji. No "lorem ipsum", no placeholder text, no square-bracket notes, no arch-shaped photo frames, no generic AI gradients-on-everything look.
 - Write in the same language as the business's current website.
-- Footer: business name, contact details that were given, social links that were given, copyright line ending with: ${CREDIT[brand]}
-- Keep it lean: aim for under 14,000 tokens of output.`;
+- The last footer line is the copyright line, ending with: ${CREDIT[brand]}
+- Keep it lean: aim for under 16,000 tokens of output.`;
 }
 
-function userPrompt(s: Scraped, okImages: { src: string; alt: string }[], business: string, style: string): string {
+function userPrompt(s: Scraped, okImages: Pic[], business: string, style: string): string {
   const pages = s.pages.map((p) => `### Inner page: ${p.title} (${p.url})\n${p.text}`).join("\n\n");
   return `${style}
 
@@ -325,7 +407,7 @@ EMAIL: ${s.emails.join(", ") || "not given"}
 SOCIAL LINKS: ${s.socials.join(" ") || "none"}
 
 AVAILABLE IMAGE URLS (use only these):
-${okImages.map((i) => `- ${i.src}${i.alt ? `  (alt: ${i.alt})` : ""}`).join("\n") || "- none"}
+${okImages.map((i) => `- ${i.src}  [${i.w ? `${i.w}×${i.h}px` : "size unknown"}${i.w && i.w < 900 ? ", too small for a hero" : ""}]${i.alt ? `  (alt: ${i.alt})` : ""}`).join("\n") || "- none"}
 
 HOMEPAGE CONTENT:
 ${s.text}
@@ -333,16 +415,22 @@ ${s.text}
 ${pages}`;
 }
 
-async function claude(system: string, user: string): Promise<{ html: string; inTok: number; outTok: number; stop: string }> {
+async function claude(system: string, user: string, pictures: { label: string; url: string }[] = []): Promise<{ html: string; inTok: number; outTok: number; stop: string }> {
   const key = await anthropicKey();
   if (!key) throw new Error("No Anthropic API key set (ANTHROPIC_API_KEY)");
+  const content = [
+    ...pictures.flatMap((p) => [{ type: "text", text: p.label }, { type: "image", source: { type: "url", url: p.url } }]),
+    { type: "text", text: user },
+  ];
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system, messages: [{ role: "user", content: user }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system, messages: [{ role: "user", content }] }),
     signal: AbortSignal.timeout((WATCH_SECONDS - 30) * 1000),
   });
   const data = await r.json();
+  // A picture the API can't open must not cost the client their preview: go on without pictures.
+  if (r.status === 400 && pictures.length && /image|download|url/i.test(JSON.stringify(data))) return await claude(system, user);
   if (!r.ok) throw new Error(`Claude ${r.status}: ${JSON.stringify(data).slice(0, 300)}`);
   const text = (data.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
   const start = text.search(/<!DOCTYPE html|<html/i);
@@ -354,7 +442,7 @@ async function claude(system: string, user: string): Promise<{ html: string; inT
 // ---------------- quality check ----------------
 const ALLOWED_HOSTS = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|swiftlift\.app|swiftsite\.ca)$/i;
 
-async function qc(html: string, s: Scraped, okImages: { src: string }[], business: string, brand: Brand) {
+async function qc(html: string, s: Scraped, okImages: Pic[], business: string, brand: Brand) {
   const problems: string[] = [];
   const lower = html.toLowerCase();
   if (html.length < 6000) problems.push(`page too short (${html.length} chars)`);
@@ -384,7 +472,7 @@ async function qc(html: string, s: Scraped, okImages: { src: string }[], busines
     }
   });
   if (invented.length) problems.push(`${invented.length} image(s) not from the client's site: ${invented.slice(0, 2).join(", ")}`);
-  if (okImages.length >= 2 && !used.length) problems.push("no photos used although the client has photos");
+  if (okImages.filter((i) => i.w >= 900).length >= 2 && !used.length) problems.push("no photos used although the client has photos");
   if (s.logo && !html.includes(s.logo)) problems.push("client logo missing from the page");
   if (!html.includes(brand === "swiftsite" ? "swiftsite.ca" : "swiftlift.app")) problems.push("footer credit missing");
   return { pass: problems.length === 0, problems, images_used: used.length };
@@ -469,7 +557,12 @@ async function actionBuild(b: Record<string, any>) {
     }
     if (s.text.length < 200) throw new Error("couldn't read enough content from their current site");
     const style = STYLE[`${brand}_${v}`] || STYLE.swiftlift_A;
-    const out = await claude(systemPrompt(brand), userPrompt(s, okImages, p.business_name || "", style));
+    const canSee = (u?: string | null) => !!u && !/\.(svg|avif|ico)(\?|$)/i.test(u);
+    const pictures = [
+      ...(canSee(s.logo) ? [{ label: "THEIR LOGO:", url: s.logo! }] : []),
+      ...okImages.filter((i) => canSee(i.src) && i.src !== s.logo && i.w >= 400).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 8).map((i) => ({ label: `PHOTO ${i.src} (${i.w}×${i.h}px)`, url: i.src })),
+    ];
+    const out = await claude(systemPrompt(brand), userPrompt(s, okImages, p.business_name || "", style), pictures);
     const html = finishHtml(out.html);
     const check = await qc(html, s, okImages, p.business_name || "", brand);
     if (out.stop === "max_tokens") check.problems.push("page cut off (hit the length limit)"), (check.pass = false);

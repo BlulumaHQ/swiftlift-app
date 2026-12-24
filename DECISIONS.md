@@ -2,6 +2,8 @@
 
 新的放最上面。格式：`- YYYY-MM-DD：決定內容（為什麼）`。資料來源：roadmap.md、AGENTS.md 與 git commit 訊息。
 
+- 2026-12-24：preview 手機版的倒數和按鈕移到螢幕底部一條，按鈕在右邊（Sony：原本擠在上面很難看）。SwiftSite 同步。cookie 橫幅在 /preview 手機版改到上方，不蓋住按鈕。
+- 2026-12-24：正式預覽引擎（auto-preview）升級：hero 和 footer 要有設計感、不能像模板；模糊舊圖不放大（圖片附真實尺寸）；別家機構的 logo 太小就改用文字，不重畫；沒有 logo 檔時不准自己畫圖案；手機 header 只放圓形電話按鈕（Sony 看 Arbor Body Shop 測試後的意見）。同時修掉 Wix 圖片網址讀壞、header 裡的 logo 抓不到。模型換成 claude-sonnet-5-6，並讓它看得到客人的照片。
 - 2026-12-24：所有表單加 Turnstile（只驗證送出，不擋爬蟲；密鑰在 Cloudflare Worker `human-check`）。可疑 lead 標 `held`：不寄確認信、不做 AI preview，Sony 收到「疑似垃圾」信，按信裡的按鈕（/hold/…）才開始。SwiftSite 表單共用同一套（client-journey）。
 - 2026-12-24：自動預覽 v2（`preview-lab`＋`preview-shot`，只在測試，不寄信、不影響正式流程）。Sony 給 HSIN HSIN 手做版 A、B 都 8.5 分，當及格標準。學到：先從客人故事找點子；A/B 互相避開；用真實照片＋大字＋一個簡單形狀，不准畫插圖；裝飾不跟著捲動；寄出前看截圖打分數、自己修，最多兩輪。截圖用 PageSpeed（免費）。未解決：Supabase function 有 400 秒和 2 秒 CPU 上限，生成常中途停掉，上線前要搬到能長時間執行的地方。預覽要自動寄，不等 Sony 點頭（Sony 決定）。
 - 2026-12-24：SwiftLift preview 統一 72 小時（Sony 核准）。正式後端（Supabase czdbnlewbbwbtgjjwute）本來就是 72 小時；是 repo 裡 12/10 之後還沒部署的版本寫成 48，已改回 72（SwiftSite 在新版是 48）。注意：後端用 Supabase 部署一個指向 GitHub commit 的 index.ts，不是 Lovable；Lovable Cloud kydyqplnuyfmqsvkttgt 是沒在用的舊後端，不要部署到那裡。12/10 的 client-journey（含 Choose This One、自動預覽）已於 12/24 部署到正式後端（Sony 核准，client-journey v13、send-intake-confirmation v9，commit cee2b64），測試 lead 全程通過。
