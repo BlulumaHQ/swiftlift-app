@@ -292,7 +292,8 @@ async function gotBuild(id: string, v: string, _n: number, out: Out) {
 async function store(id: string, v: string, out: Out) {
   const a = out.text.search(/<!DOCTYPE html/i), b = out.text.toLowerCase().lastIndexOf("</html>");
   if (a < 0 || b < a || out.stop === "max_tokens") throw new Error(`page cut off (${out.stop}, ${out.outTok})`);
-  const html = out.text.slice(a, b + 7).replace(/<head([^>]*)>/i, `<head$1><meta name="robots" content="noindex, nofollow">`);
+  const html = out.text.slice(a, b + 7).replace(/<head([^>]*)>/i, `<head$1><meta name="robots" content="noindex, nofollow">`)
+    .replace(/<\/head>/i, "<style>h1+p,h2+p,h3+p{margin-top:16px}</style></head>"); // safety net: text never sticks to the headline above it
   await save(id, v, { html, status: "building", qc: { job: null } }, out);
 }
 
