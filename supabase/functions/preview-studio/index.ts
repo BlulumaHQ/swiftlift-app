@@ -290,7 +290,7 @@ ${CRAFT}
 - The last line of the footer ends with: ${p.brand === "swiftsite" ? `Website by <a href="https://swiftsite.ca" target="_blank" rel="noopener">SwiftSite</a>` : `Design by <a href="https://swiftlift.app" target="_blank" rel="noopener">SwiftLift.app</a>`}
 - Spend your effort on the first screen, the wow moment and the ending: they must be flawless on desktop and phone. Work out positions and sizes for 1440x900, 1280x720 and 390x844 before you write them.
 - Keep the document under 24,000 tokens.`));
-  await ask(id, v, "build", n, DESIGN, "high", "You are the best designer-developer in the studio. You write pages by hand that win awards, and every one looks made for one client only.", content, 60000);
+  await ask(id, v, "build", n, DESIGN, "high", "You are the best designer-developer in the studio. You write pages by hand that win awards, and every one looks made for one client only.", content, 100000);
 }
 async function gotBuild(id: string, v: string, _n: number, out: Out) {
   await store(id, v, out);
@@ -328,6 +328,7 @@ async function look(id: string, v: string, n: number) {
   if (usable(plan.logo?.url)) c.push(txt("THE REAL LOGO:"), imgUrl(plan.logo.url));
   c.push(txt(`You are the design director who decides if this goes to ${p.business_name}. Be hard to please. The concept was: ${plan[v].idea}
 Judge only the NEW PAGE pictures, and judge the desktop page and the phone page separately, as if they were two pieces of work. A good desktop page never makes up for a weak phone page.
+The pictures are cut from one tall still picture, so a pinned (sticky) element appears only once: do not call the space it would travel through an empty hole. Do report space that is empty while a visitor scrolls.
 Tiny lettering that is part of the logo artwork itself is not an error. A carousel that peeks at the right edge is not an error. A slider shows one slide, that is fine. A pinned scene that shows one state is fine if it looks complete.
 "stop" lists basic errors that may never reach a client: logo missing, wrong, unreadable against its background or too small; text unreadable or covering a face or the subject of a photo; overlapping, cut-off or overflowing text; broken or missing image; empty holes or plain colour blocks where a photo should be; colours that clash with the logo.
 Scores 1 to 10 (8 = a good studio would sign it, 5 = template), for each screen: wow (would the owner stop and show this to somebody? 9 = an idea nobody has seen for this trade, perfectly made; 7 = handsome but expected; 5 = seen a hundred times), match (colour and typeface belong to this logo; compare with the references), fresh (beside the old site it is plainly new), craft (layout, type, spacing, footer), calm (nothing fights for attention; bold is welcome when it is in control).
@@ -357,10 +358,14 @@ async function gotLook(id: string, v: string, n: number, out: Out) {
   }, out);
   if (done) return;
   // Nice but ordinary: no patching, a new composition (once).
-  if (!row(v).qc.again && Math.max(r.desktop.wow, r.phone.wow) <= 6) {
+  if (!row(v).qc.again && Math.max(r.desktop.wow, r.phone.wow) <= 4) {
     await save(id, v, { qc: { again: `It is handsome but expected; nobody would show it to a friend. What the director saw: ${r.desktop.why} ${r.phone.why} ${r.fixes.join(" ")}` } });
     return void (await next({ action: "build", id, v, n: n + 1 }));
   }
+  // Go on from the best round so far, with what was said about that round.
+  if (keep !== best) return void (await next({ action: "fix", id, v, n: n + 1 }));
+  const all = [...looks, { n, ...r, pass }];
+  await save(id, v, { html: keep.html, qc: { looks: [...all, { ...(all.find((l: Any) => l.n === keep.n) || r), from: keep.n }] } });
   await next({ action: "fix", id, v, n: n + 1 });
 }
 
