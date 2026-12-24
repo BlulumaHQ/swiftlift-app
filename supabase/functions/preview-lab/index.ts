@@ -96,6 +96,8 @@ Page
 - Header logo 56 to 64px tall on desktop, 44 to 50px on phones, flex:none; header no taller than 84px on desktop and 68px on phones.
 Facts
 - Only facts given. Never invent numbers, awards, reviews, names, dates or promises. If there are no reviews, there is no review section. If a person or place has no photo, leave the photo out by design; never a "coming soon" tile or empty box.
+- Leave behind what belongs to the old website only: its copyright year (use the current year, ${new Date().getFullYear()}), the credit of its web designer, "powered by" lines, notices about past dates.
+- When there are few photos, the page still needs one or two sections with real presence: a very large true figure, a price list set beautifully, a tinted full-width band. Clean but plain is not enough.
 - Headlines say what the customer gets, in plain confident words. No "elevate", "unlock", "seamless", "world-class", and no "not X, but Y".
 Code
 - One self-contained HTML file, CSS in one style tag, a few lines of plain JS. Google Fonts allowed. Only the image URLs listed. Links are href="#" with preventDefault, never dead jumps.
