@@ -13,6 +13,10 @@ const JUDGE = "claude-sonnet-5-6"; // looks at the screenshots
 const PASS = 8;
 const MAX_FIX = 2;
 
+// The 400 s limit counts from when this machine started, not from the request, and machines are shared.
+const BOOT = Date.now();
+const left = () => 380 - (Date.now() - BOOT) / 1000;
+
 const cfg = async (k: string) => (await db.from("app_config").select("value").eq("key", k).maybeSingle()).data?.value ?? null;
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
@@ -22,7 +26,7 @@ const txt = (text: string): Block => ({ type: "text", text });
 const imgUrl = (url: string): Block => ({ type: "image", source: { type: "url", url } });
 
 async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350, tries = 2): Promise<Used & { text: string; stop: string }> {
-  const until = Date.now() + seconds * 1000;
+  const until = Date.now() + Math.min(seconds, left()) * 1000;
   const key = Deno.env.get("ANTHROPIC_API_KEY") || (await cfg("anthropic_api_key"));
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -195,8 +199,8 @@ ${CRAFT}
   if (half) content.push(txt(`You already wrote the first part below and were cut off. Continue from the exact next character, no repetition, no comment, until </html>.\n\n${half}`));
   const out = await claude(DESIGN, "low", "You are a senior web designer and front-end developer. Every page you make looks made for one client only.", content, 32000);
   if (half) out.text = half + out.text;
-  if (out.stop === "time" && !half) {
-    await save(id, v, { qc: { half: out.text } }, out);
+  if (out.stop === "time" && (row(v).qc.parts || 0) < 6) {
+    await save(id, v, { qc: { half: out.text, parts: (row(v).qc.parts || 0) + 1 } }, out);
     return void (await next({ action: "build", id, v }));
   }
   await save(id, v, { qc: { half: null } });
@@ -296,6 +300,11 @@ Deno.serve(async (req) => {
   const jobs: Record<string, () => Promise<unknown>> = { brief: () => brief(b.id), build: () => build(b.id, b.v), look: () => look(b.id, b.v, b.n), fix: () => fix(b.id, b.v, b.n) };
   const job = jobs[b.action];
   if (!job) return json({ error: "unknown action" }, 400);
+  // Too little time left on this machine: hand the step to a fresh one.
+  if (left() < (b.action === "build" ? 150 : 330) && (b.hop || 0) < 40) {
+    EdgeRuntime.waitUntil(new Promise((ok) => setTimeout(ok, 6000)).then(() => next({ ...b, hop: (b.hop || 0) + 1 })));
+    return json({ ok: true, moved: true });
+  }
   EdgeRuntime.waitUntil(job().catch(async (e) => {
     console.error("[lab]", b.action, e);
     let q = db.from("auto_previews").update({ status: "failed", error: `${b.action}: ${String(e?.message || e)}`.slice(0, 900), finished_at: new Date().toISOString() }).eq("project_id", b.id);
