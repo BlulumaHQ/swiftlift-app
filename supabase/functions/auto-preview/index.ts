@@ -7,6 +7,7 @@
 //   html   → public: the generated page, served by swiftlift.app/pv/<id or short code>/<v> and swiftsite.ca/pv/…. Closed previews
 //            answer { closed: slug } and the site shows the "closed, reopen?" page; Sony's own link (?k=) always opens.
 //   status → admin: what happened for a project.
+import { draw } from "../_shared/directions.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { ADMIN_TO, adminHtml, brandOf, sendEmail, type Brand } from "../_shared/emails.ts";
 import { liveImages, scrape, type Pic, type Scraped } from "../_shared/scrape.ts";
@@ -88,7 +89,7 @@ Clean editorial layout, generous whitespace, strong typography, clear services o
   swiftlift_B: `VERSION B · "Sales Focused" conversion layout. It must look clearly different from a plain facelift.
 Bold hero with one clear primary call to action (call / book / get a quote) and a secondary one,
 a trust strip right under the hero (years in business, service area, licences or guarantees — ONLY facts found in the content),
-services as benefit-led cards each with its own call to action, a "why choose us" section, a simple 3-step "how it works",
+services told by what the customer gains, reasons to choose them,
 real reviews only if the content contains them, a strong call-to-action band before the footer, and a sticky call button on mobile.`,
   swiftsite_A: `ONE polished redesign that a small business owner would be proud to launch tomorrow.
 Keep the business's own identity (logo, colours, tone), make it modern and premium, and make it easy for visitors to call or get in touch.`,
@@ -100,7 +101,7 @@ You write ONE complete, self-contained HTML document: the HOMEPAGE of a normal m
 
 Hard rules:
 - Output only the HTML document, from <!DOCTYPE html> to </html>. No markdown, no explanations.
-- All CSS in one <style> tag. You may load Google Fonts. At most a few lines of plain JS (mobile menu, hero slider). No frameworks, no external JS.
+- All CSS in one <style> tag. You may load Google Fonts. A little plain JS (menu, and what your idea needs). No frameworks, no external JS.
 - Use ONLY the business's real content given to you: real name, services, prices, hours, phone, email, address, areas served, team names, reviews. Rewrite copy so it reads well, but NEVER invent facts, prices, awards, numbers, testimonials, team members or addresses. If something isn't given, leave it out.
 - Photos and names: a section that names a project, address, building, product model or person may hold a client photo ONLY when that photo's own description or file name, or writing you can read in the photo, says it is that very one. Being next to, above, below or in the same row counts as naming it. No proof means that section has type only, and the photo goes in a section that names nothing (a plain gallery of their work with no captions is fine). The owner knows every one of these photos and spots a wrong one at once.
 - Images: use ONLY the image URLs listed as available, exactly as written. Never invent image URLs, never use stock or placeholder services.
@@ -121,20 +122,12 @@ Header
 - Desktop: logo, links to the site's real page names (href="#"), one button. The phone number stays on one line (white-space:nowrap).
 - Phones: logo on the left, then a round 46px call button with only a phone icon (aria-label with the number), then the menu button. Never the full number in the phone header. The menu works.
 
-Hero (this decides the sale)
-- Desktop height clamp(540px,78svh,740px). On phones the headline, one short line and the button fit the first screen.
-- Headline: what the customer gets, in 3 to 7 plain words, 72–140px on desktop and 50–72px on phones, line-height under 1.
-- With two or more large photos: 3 slides, each with its own photo, headline, line and button, each with a different reveal (clip-path wipe, rise, angled sweep), 7 seconds, 44px controls. Slide 1 is a designed composition: the headline has its own clear area and never covers a face or the subject.
-- With fewer: one designed typographic hero with a slow or pointer-driven detail made from the idea.
-- The first screen is complete the moment the page loads.
-
-Sections
-- 6 to 8 sections, each with a different layout. No row of identical icon cards, no small uppercase label above headings, no card with a coloured stripe on one side, no slanted button corners.
-- Services as large rows, a split with a photo, or a big list. Link to inner pages with short links (href="#").
+Layout: yours to invent
+- There is no house layout. With the client data you get a first-screen idea and a few direction cards drawn at random for this job; build on them, bend them, or do something better. Do not fall back on your habit: headline at the left on a wide photo with slides, a row of cards, huge list of services, phone number across the whole footer.
+- The first screen decides the sale: one striking composition, complete the moment the page loads. On phones it is its own composition; what they do, where, and a way to act are visible without scrolling. The headline says what the customer gets in plain words and never covers a face or the subject.
+- 5 to 8 sections, no two composed alike, no blank holes. No row of identical icon cards, no small uppercase label above headings, no card with a coloured stripe on one side. Link to inner pages with short links (href="#").
+- The footer is designed too: it ends the idea and holds address, hours, contact, page links and the credit. How large the phone number is, is a design decision; it is never cut off at 390px, 1280px or 1440px.
 - Awards older than ten years: say it once, calmly, never as the main selling point.
-
-Footer (designed, not four columns on black)
-- A full-width closing scene that finishes the idea: one strong line, then the phone number or main action set as large as the width allows (the whole number visible with side margins at 390px, 1280px and 1440px: about 11vw at most for a 12-character number in a condensed font, 8vw in a normal one), then address, hours, contact and page links, then the credit.
 
 Type and colour
 - Two Google Fonts chosen for this trade. Not Inter, Roboto, Poppins, Montserrat, Playfair Display, DM Sans, Barlow or Oswald. Body 17–19px, nothing under 15px.
@@ -208,14 +201,14 @@ Never: their shopfront, building, vehicles with their name, signs, staff present
 medical or dental results, dishes or products presented as what they sell, awards, uniforms with a logo, brand badges, readable text, number plates, children.`;
 
 type Made = { src: string; alt: string; w: number; h: number; hero: boolean };
-type Plan = { business: string; photos: { alt: string; prompt: string }[] };
+type Plan = { idea: string; business: string; photos: { alt: string; prompt: string }[] };
 // The answers are plain labelled lines, not JSON: one stray quote mark in a photo description used to lose all the photos.
 export function readPlan(t: string, want: number): Plan {
   const business = (t.match(/^BUSINESS:[ \t]*(.+)$/m)?.[1] || "").trim();
   const photos = [...t.matchAll(/^ALT:[ \t]*(.+)\s*^PROMPT:[ \t]*([\s\S]*?)(?=^ALT:|^BUSINESS:|$(?![\s\S]))/gm)].map((m) => ({ alt: m[1].trim(), prompt: m[2].trim() })).filter((p) => p.prompt.length > 40);
   if (!business && !photos.length) throw new Error(`photo plan not readable (${t.length} characters)`);
   if (photos.length < want) console.warn("fewer photos planned than asked", photos.length, want);
-  return { business, photos: photos.slice(0, want) };
+  return { idea: (t.match(/^IDEA:[ \t]*(.+)$/m)?.[1] || "").trim(), business, photos: photos.slice(0, want) };
 }
 export function readRejects(t: string, count: number): number[] {
   const line = t.match(/^REJECT:[ \t]*(.*)$/m)?.[1];
@@ -240,23 +233,27 @@ async function ask(content: unknown[], max: number): Promise<{ text: string; cos
 
 const HERO_SIZE = (i: Pic) => i.w >= 1100 && i.h >= 600;
 
-async function planPhotos(s: Scraped, pics: Pic[], v: string): Promise<{ plan: Plan; cost: number }> {
+async function planPhotos(s: Scraped, pics: Pic[], v: string, cards: string): Promise<{ plan: Plan; cost: number }> {
   const big = pics.filter((i) => i.src !== s.logo && HERO_SIZE(i)).length;
   const want = big >= 2 ? 0 : 3 - big;
   const out = await ask([{ type: "text", text: `You are art director for a small-business website redesign (design ${v}). Answer only with these lines, no other text or formatting:
+IDEA: the first screen of the new homepage in 2 or 3 sentences: composition, where the words stand, what is special. Belongs to this trade and business only
 BUSINESS: the business's real name, normal capitals, no slogan or city
 ALT: plain description of the photo, under 12 words
 PROMPT: the photo prompt, on one line
 (repeat ALT and PROMPT for each photo)
-Give exactly ${want} photos${want ? "; the first is the hero" : ": only the BUSINESS line"}.
+Give exactly ${want} photos${want ? "; the first is the hero" : ": only the IDEA and BUSINESS lines"}.
 
 Each prompt describes one realistic landscape photograph in 60 to 110 words: subject, setting, real light, lens, and what stays empty.
-- Hero: main subject in the right half, the left 45% calm and uncluttered for a headline. The others: a different subject and distance, no empty side needed.
+- Hero: composed for your IDEA; say where the subject stands and which part stays calm if words go there. The others: a different subject and distance.
 - The owner knows this trade and spots mistakes at once. Choose subjects that are hard to get wrong: hands with one simple hand tool, a close view of materials or parts lying still, a tidy workbench, a person from behind at work, the finished kind of place or object in good light. Avoid machines in the middle of a cut, joints being assembled, wiring, gauges, engines taken apart and anything where two parts must fit exactly.
 - All photos share one light and colour mood that suits this brand's colours: ${s.colors.join(", ") || "choose one that fits the trade"}.
 - It must look like a working photographer took it: slightly imperfect, natural skin, no studio gloss, no staged smiles, no HDR.
 - End each prompt with: "No logos, no signs, no text, no number plates."
 ${PHOTO_RULES}
+
+Cards drawn at random for this job, to start your IDEA (bend them, join them or do better):
+${cards}
 
 SITE TITLE: ${s.title}
 DESCRIPTION: ${s.description}
@@ -428,7 +425,7 @@ async function watchdog(projectId: string) {
 const newPhotoNote = (m?: Made) =>
   !m ? "" : ` NEW, made for this design: use it large, never captioned as their shop, team or work.${
     m.hero
-      ? " This is the hero photo. Its left 45% is empty on purpose: the headline stays inside that part (max-width about 45vw, smaller type if needed) and never runs over hands, tools or the subject. On phones put the words above or below the photo."
+      ? " This is the hero photo, composed for the first-screen idea: words stand only on its calm part and never run over hands, tools or the subject. On phones give it its own crop, or put the words above or below it."
       : " It has no empty side: put words beside it on a solid colour, not on top of it."}`;
 
 async function actionBuild(b: Record<string, any>) {
@@ -449,11 +446,13 @@ async function actionBuild(b: Record<string, any>) {
       if (!l.ok) s.logo = null;
     }
     if (s.text.length < 200) throw new Error("couldn't read enough content from their current site");
-    const style = STYLE[`${brand}_${v}`] || STYLE.swiftlift_A;
+    const cards = draw();
+    let style = `${STYLE[`${brand}_${v}`] || STYLE.swiftlift_A}\n\nDIRECTION CARDS drawn for this job (a start, not a rule):\n${cards}`;
     // Extras: the real business name (for the page and the email) and new photos. Never a reason to lose the preview.
     let extra: { made: Made[]; cost: number; note: string } = { made: [], cost: 0, note: "" };
     try {
-      const { plan, cost } = await planPhotos(s, okImages, v);
+      const { plan, cost } = await planPhotos(s, okImages, v, cards);
+      if (plan.idea) style += `\n\nFIRST-SCREEN IDEA (the new photos were made for it): ${plan.idea}`;
       if (!p.business_name && plan.business) {
         p.business_name = plan.business.slice(0, 80);
         await db.from("projects").update({ business_name: p.business_name }).eq("id", p.id).is("business_name", null);
