@@ -137,8 +137,10 @@ function pageText(doc: ReturnType<DOMParser["parseFromString"]>, cap: number): s
   return out.filter((t) => (seen.has(t) ? false : (seen.add(t), true))).join("\n").slice(0, cap);
 }
 
-// Wix serves resized copies; the address without "/v1/..." is the file the owner uploaded.
-const original = (u: string) => u.replace(/^(https:\/\/static\.wixstatic\.com\/media\/[^/]+)\/v1\/.*$/, "$1");
+// Wix addresses carry a size ("/v1/fill/w_290,..."). Ask for the owner's file instead, at most 1800px
+// (Wix never enlarges it), so photos are sharp and a 4 MB original doesn't slow the page down.
+const original = (u: string) =>
+  u.replace(/^(https:\/\/static\.wixstatic\.com\/media\/[^/?]+\.(jpe?g|png|webp))(\/v1\/.*)?$/i, "$1/v1/fit/w_1800,h_1800,q_85/photo.$2");
 
 function bestSrc(el: Element, base: string): string {
   const srcset = el.getAttribute("srcset") || el.getAttribute("data-srcset") || "";
