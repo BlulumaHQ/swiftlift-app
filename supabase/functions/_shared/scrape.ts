@@ -41,6 +41,8 @@ const abs = (src: string, base: string) => {
     return "";
   }
 };
+// Badges of other organizations are never the business's own logo.
+const PARTNER = /\b(icbc|bbb|better business|visa|mastercard|amex|interac|paypal|facebook|instagram|google|yelp|houzz|flag)\b/i;
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
 function pageText(doc: ReturnType<DOMParser["parseFromString"]>, cap: number): string {
@@ -57,14 +59,18 @@ function pageText(doc: ReturnType<DOMParser["parseFromString"]>, cap: number): s
   return out.filter((t) => (seen.has(t) ? false : (seen.add(t), true))).join("\n").slice(0, cap);
 }
 
+// Wix serves resized copies; the address without "/v1/..." is the file the owner uploaded.
+const original = (u: string) => u.replace(/^(https:\/\/static\.wixstatic\.com\/media\/[^/]+)\/v1\/.*$/, "$1");
+
 function bestSrc(el: Element, base: string): string {
   const srcset = el.getAttribute("srcset") || el.getAttribute("data-srcset") || "";
   if (srcset) {
+    // Split on ", " only: Wix and Cloudinary addresses have commas inside them.
     const last = srcset.split(/,\s+/).map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).pop();
-    if (last) return abs(last, base);
+    if (last) return original(abs(last, base));
   }
   const s = el.getAttribute("data-src") || el.getAttribute("data-lazy-src") || el.getAttribute("src") || "";
-  return s && !s.startsWith("data:") ? abs(s, base) : "";
+  return s && !s.startsWith("data:") ? original(abs(s, base)) : "";
 }
 
 export async function scrape(siteUrl: string): Promise<Scraped> {
@@ -92,9 +98,18 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
     const el = n as Element;
     const src = bestSrc(el, base);
     const hint = `${el.getAttribute("alt") || ""} ${el.getAttribute("class") || ""} ${el.getAttribute("id") || ""} ${src}`;
-    if (!logo && /logo/i.test(hint)) logo = src;
+    if (!logo && /logo/i.test(hint) && !PARTNER.test(hint)) logo = src;
     addImg(src, el.getAttribute("alt") || "");
   });
+  // The picture in the page header is the business's own logo, whatever the file is called.
+  for (const n of doc.querySelectorAll("header img, #SITE_HEADER img, .header img")) {
+    const el = n as Element;
+    const src = bestSrc(el, base);
+    if (src && !PARTNER.test(`${el.getAttribute("alt") || ""} ${src}`)) {
+      logo = src;
+      break;
+    }
+  }
   for (const m of raw.matchAll(/url\((['"]?)(https?:\/\/[^'")]+?\.(?:jpe?g|png|webp)(?:\?[^'")]*)?)\1\)/gi)) addImg(m[2]);
   const og = doc.querySelector('meta[property="og:image"]')?.getAttribute("content");
   if (og) addImg(abs(og, base), "og image");
@@ -180,19 +195,54 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
   };
 }
 
-// Only keep images that actually load (and are big enough to matter).
-export async function liveImages(list: { src: string; alt: string }[]): Promise<{ src: string; alt: string; ok: boolean }[]> {
+export type Pic = { src: string; alt: string; ok: boolean; w: number; h: number };
+
+// Width and height from the first bytes of a PNG, GIF, WebP or JPEG (0 when unknown).
+export function pixelSize(b: Uint8Array): [number, number] {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const tag = (i: number, n: number) => String.fromCharCode(...b.subarray(i, i + n));
+  if (b.length > 30) {
+    if (tag(1, 3) === "PNG") return [v.getUint32(16), v.getUint32(20)];
+    if (tag(0, 3) === "GIF") return [v.getUint16(6, true), v.getUint16(8, true)];
+    if (tag(0, 4) === "RIFF" && tag(8, 4) === "WEBP") {
+      if (tag(12, 4) === "VP8X") return [1 + (b[24] | (b[25] << 8) | (b[26] << 16)), 1 + (b[27] | (b[28] << 8) | (b[29] << 16))];
+      if (tag(12, 4) === "VP8L") return [1 + (((b[22] & 0x3f) << 8) | b[21]), 1 + (((b[24] & 0xf) << 10) | (b[23] << 2) | (b[22] >> 6))];
+      return [v.getUint16(26, true) & 0x3fff, v.getUint16(28, true) & 0x3fff];
+    }
+    if (b[0] === 0xff && b[1] === 0xd8) {
+      for (let i = 2; i + 9 < b.length && b[i] === 0xff; i += 2 + v.getUint16(i + 2)) {
+        const m = b[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [v.getUint16(i + 7), v.getUint16(i + 5)];
+      }
+    }
+  }
+  return [0, 0];
+}
+
+// Keep images that load, with their real size, so a small old picture is never stretched.
+export async function liveImages(list: { src: string; alt: string }[]): Promise<Pic[]> {
   return await Promise.all(
     list.map(async (i) => {
+      const dead = { ...i, ok: false, w: 0, h: 0 };
       try {
-        const r = await fetch(i.src, { method: "GET", headers: { "User-Agent": UA, Range: "bytes=0-2047" }, signal: AbortSignal.timeout(8000) });
-        const ct = r.headers.get("content-type") || "";
-        r.body?.cancel();
-        return { ...i, ok: (r.ok || r.status === 206) && ct.startsWith("image/") };
+        const r = await fetch(i.src, { headers: { "User-Agent": UA, Range: "bytes=0-65535" }, signal: AbortSignal.timeout(8000) });
+        if (!(r.ok || r.status === 206) || !(r.headers.get("content-type") || "").startsWith("image/")) return r.body?.cancel(), dead;
+        const reader = r.body!.getReader();
+        let head = new Uint8Array(0);
+        while (head.length < 65536) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const joined = new Uint8Array(head.length + value.length);
+          joined.set(head);
+          joined.set(value, head.length);
+          head = joined;
+        }
+        reader.cancel().catch(() => {});
+        const [w, h] = pixelSize(head);
+        return { ...i, ok: !(w && w < 60), w, h };
       } catch {
-        return { ...i, ok: false };
+        return dead;
       }
     }),
   );
 }
-

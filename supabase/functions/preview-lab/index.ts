@@ -77,6 +77,10 @@ Desktop and phone are two designs, and each must pass on its own
 - Design the phone page (390px) on purpose, not as a squeezed desktop: its own hero composition, its own photo crop (object-position on the subject), order of sections and type scale (h1 34 to 44px, h2 26 to 32px, body 16 to 17px, 20px side margin, 56 to 72px between sections).
 - The phone's first screen holds a slim header, headline, one line, button and a real part of a photo. A photo box always has an explicit aspect-ratio or height, so it can never collapse into an empty colour block.
 - On phones: no text panel over a photo that hides its subject, no two strongly coloured sections in a row, no table wider than the screen, no wall of cards. Long lists become short rows. No taller than about 9 screens.
+Pictures
+- Every image is listed with its real pixel size. Never show one wider than its own pixels. Under 900px wide is never a hero or full-width photo; under 400px is a small detail at most. If no photo is large enough, show the best one at its true size inside a strong typographic hero.
+- Badges and logos of other organizations (insurers, associations, awards): only if at least 400px wide, shown at half that or less; otherwise well-set text. Never redraw anyone's logo.
+- Phone header: logo, a round 46px call button with only a phone icon, then the menu button. Never the full number. On desktop the number stays on one line.
 Hero
 - Desktop height clamp(540px,80svh,750px).
 - A slider when the client has two or more good photos: slide 1 is a designed composition of their best photo or logo mark, big type and the one shape; the later slides are full-width photos, each with its own headline, line and button. Every slide has its own reveal. 7 seconds each, 44px controls, all slides reachable without waiting.
@@ -126,10 +130,11 @@ async function brief(id: string) {
   const { p } = await load(id);
   const two = p.brand !== "swiftsite";
   const s = await scrape(p.source_url);
-  const images = (await liveImages(s.images)).filter((i) => i.ok).map(({ src, alt }) => ({ src, alt }));
+  const images = (await liveImages(s.images)).filter((i) => i.ok).map(({ src, alt, w, h }) => ({ src, alt, w, h }));
+  const size = (i: Any) => (i.w ? `${i.w}x${i.h}px${i.w < 900 ? ", too small for a hero" : ""}` : "size unknown");
   const old = await screens("THEIR WEBSITE TODAY", p.source_url, "desktop", 4);
   const content: Block[] = [...old];
-  images.filter((i) => usable(i.src)).slice(0, 14).forEach((i) => content.push(txt(`IMAGE ${i.src} (alt: ${i.alt || "none"})`), imgUrl(i.src)));
+  images.filter((i) => usable(i.src)).slice(0, 14).forEach((i) => content.push(txt(`IMAGE ${i.src} [${size(i)}] (alt: ${i.alt || "none"})`), imgUrl(i.src)));
   content.push(txt(`BUSINESS: ${p.business_name}
 SITE: ${s.url}
 TITLE: ${s.title}
@@ -186,7 +191,7 @@ BRAND: ${JSON.stringify(plan.brand)}
 ${other ? `A SECOND DESIGNER IS DOING THIS, so stay away from it: ${other.idea} Fonts: ${other.fonts.join(" + ")}. Hero: ${JSON.stringify(other.hero)}` : ""}
 
 IMAGE URLS YOU MAY USE (nothing else):
-${site.images.map((i: Any) => i.src).join("\n")}
+${site.images.map((i: Any) => `${i.src}  [${i.w ? `${i.w}x${i.h}px` : "size unknown"}]`).join("\n")}
 MENU: ${site.nav.join(" | ")}
 PHONE: ${site.phones.join(", ") || "not given"}  EMAIL: ${site.emails.join(", ") || "not given"}  SOCIAL: ${site.socials.join(" ") || "none"}
 LANGUAGE: same as their site.
