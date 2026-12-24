@@ -11,6 +11,7 @@ export type Scraped = {
   text: string;
   pages: { url: string; title: string; text: string }[];
   phones: string[];
+  faxes: string[];
   emails: string[];
   socials: string[];
   colors: string[];
@@ -73,6 +74,25 @@ function bestSrc(el: Element, base: string): string {
   return s && !s.startsWith("data:") ? original(abs(s, base)) : "";
 }
 
+// Phone and fax numbers in a page. A number labelled "Fax" is never offered as a phone number.
+export function numbersIn(html: string): { phones: string[]; faxes: string[] } {
+  const text = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/\s+/g, " ");
+  const phones = new Map<string, string>();
+  const faxes = new Map<string, string>();
+  const digits = (n: string) => n.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  for (const m of text.matchAll(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]{1,2}\d{3}[\s.-]\d{4}\b/g)) {
+    const into = /\b(fax|facsimile|f)\s*(no\.?|number|#)?\s*[:.\-]?\s*$/i.test(text.slice(Math.max(0, m.index! - 24), m.index!)) ? faxes : phones;
+    if (!into.has(digits(m[0]))) into.set(digits(m[0]), m[0].trim());
+  }
+  for (const m of html.matchAll(/href=["']tel:([^"']+)["']/gi)) {
+    const d = digits(m[1]);
+    if (d.length === 10 && !phones.has(d)) phones.set(d, `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`);
+  }
+  for (const d of faxes.keys()) phones.delete(d);
+  return { phones: [...phones.values()], faxes: [...faxes.values()] };
+}
+const emailsIn = (html: string) => [...html.matchAll(/[\w.+-]+@[\w-]+\.[\w.]{2,}/g)].map((m) => m[0].replace(/\.$/, "")).filter((e) => !/\.(png|jpe?g|webp|gif)$/i.test(e) && !/sentry|wixpress|example|domain\.com/i.test(e));
+
 export async function scrape(siteUrl: string): Promise<Scraped> {
   const first = await get(normUrl(siteUrl));
   if (!first) throw new Error(`Couldn't open ${siteUrl}`);
@@ -119,16 +139,19 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
   }
 
   const navLinks: { text: string; href: string }[] = [];
-  doc.querySelectorAll("header a, nav a").forEach((n) => {
+  const addNav = (n: unknown) => {
     const el = n as Element;
     const text = clean(el.textContent || "");
     const href = abs(el.getAttribute("href") || "", base);
-    if (text && text.length < 40 && href.includes(host) && !navLinks.some((l) => l.text === text)) navLinks.push({ text, href });
-  });
+    if (!/^https?:/i.test(href) || new URL(href).hostname.replace(/^www\./, "") !== host || /\.(jpe?g|png|gif|webp|pdf)$/i.test(href)) return;
+    if (text && text.length < 40 && !navLinks.some((l) => l.text === text)) navLinks.push({ text, href });
+  };
+  doc.querySelectorAll("header a, nav a").forEach(addNav);
+  // Old sites have no <header> or <nav>: their menu is just links on the page.
+  if (navLinks.length < 2) doc.querySelectorAll("a").forEach(addNav);
 
   const socials = [...new Set([...raw.matchAll(/https?:\/\/(?:www\.)?(?:facebook|instagram|linkedin|youtube|tiktok|x|twitter|yelp|pinterest)\.com\/[^\s"'<>)]+/gi)].map((m) => m[0]))].filter((s) => !/sharer|share\?|\/tr\?|plugins|dialog/i.test(s)).slice(0, 8);
-  const phones = [...new Set([...raw.matchAll(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/g)].map((m) => m[0].trim()))].slice(0, 3);
-  const emails = [...new Set([...raw.matchAll(/[\w.+-]+@[\w-]+\.[\w.]{2,}/g)].map((m) => m[0]))].filter((e) => !/\.(png|jpe?g|webp|gif)$/i.test(e) && !/sentry|wixpress|example|domain\.com/i.test(e)).slice(0, 3);
+  let allHtml = raw; // plus the inner pages below: phone and email are often only on the contact page
   const colorCount = new Map<string, number>();
   for (const m of raw.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)) {
     const c = m[0].toLowerCase();
@@ -158,16 +181,18 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
   }
 
   // A few inner pages for real content (services, about, menu, prices, contact).
+  const rank = (t: string) => (/contact/i.test(t) ? 3 : /servic|about|menu|price|treat|product|team/i.test(t) ? 2 : /work|gallery|project|portfolio|before/i.test(t) ? 1 : 0);
   const wanted = navLinks
     .filter((l) => l.href.replace(/[#?].*$/, "").replace(/\/$/, "") !== base.replace(/[#?].*$/, "").replace(/\/$/, ""))
     .filter((l) => !/#/.test(new URL(l.href).hash || ""))
-    .sort((a, b) => Number(/servic|about|menu|price|treat|product|team|contact|work|gallery/i.test(b.text)) - Number(/servic|about|menu|price|treat|product|team|contact|work|gallery/i.test(a.text)))
-    .slice(0, 4);
+    .sort((a, b) => rank(b.text) - rank(a.text))
+    .slice(0, 5);
   const pages = (
     await Promise.all(
       wanted.map(async (l) => {
         const r = await get(l.href, 10000);
         if (!r) return null;
+        allHtml += `\n${r.html}`;
         const d = new DOMParser().parseFromString(r.html, "text/html");
         d?.querySelectorAll("img").forEach((n) => {
           const el = n as Element;
@@ -178,6 +203,9 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
     )
   ).filter(Boolean) as Scraped["pages"];
 
+  const { phones, faxes } = numbersIn(allHtml);
+  const emails = [...new Set(emailsIn(allHtml))].slice(0, 3);
+
   return {
     url: base,
     title,
@@ -187,7 +215,8 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
     nav: navLinks.map((l) => l.text).slice(0, 10),
     text,
     pages,
-    phones,
+    phones: phones.slice(0, 3),
+    faxes: faxes.slice(0, 2),
     emails,
     socials,
     colors: [...new Set(colors)].slice(0, 6),

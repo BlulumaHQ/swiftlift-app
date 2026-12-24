@@ -8,8 +8,8 @@
 //            answer { closed: slug } and the site shows the "closed, reopen?" page; Sony's own link (?k=) always opens.
 //   status → admin: what happened for a project.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { DOMParser, type Element } from "https://deno.land/x/deno_dom@v0.1.45/deno-dom-wasm.ts";
 import { ADMIN_TO, adminHtml, brandOf, sendEmail, type Brand } from "../_shared/emails.ts";
+import { liveImages, scrape, type Pic, type Scraped } from "../_shared/scrape.ts";
 import { ownerLink, previewOpen, SLUG_RE } from "../_shared/previews.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
@@ -78,255 +78,6 @@ async function tellSony(title: string, rows: Record<string, unknown>, url?: stri
   } catch (e) {
     console.error("[auto-preview] admin email failed", e);
   }
-}
-
-// ---------------- reading the client's current site ----------------
-type Scraped = {
-  url: string;
-  title: string;
-  description: string;
-  logo: string | null;
-  images: { src: string; alt: string }[];
-  nav: string[];
-  text: string;
-  pages: { url: string; title: string; text: string }[];
-  phones: string[];
-  emails: string[];
-  socials: string[];
-  colors: string[];
-  lang: string;
-};
-
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
-
-function normUrl(u: string): string {
-  u = u.trim();
-  if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
-  return u;
-}
-async function get(url: string, ms = 15000): Promise<{ html: string; url: string } | null> {
-  try {
-    const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(ms) });
-    if (!r.ok) return null;
-    if (!(r.headers.get("content-type") || "").includes("html")) return null;
-    return { html: await r.text(), url: r.url };
-  } catch {
-    return null;
-  }
-}
-const abs = (src: string, base: string) => {
-  try {
-    return new URL(src, base).toString();
-  } catch {
-    return "";
-  }
-};
-// Badges of other organizations are never the business's own logo.
-const PARTNER = /\b(icbc|bbb|better business|visa|mastercard|amex|interac|paypal|facebook|instagram|google|yelp|houzz|flag)\b/i;
-const clean = (s: string) => s.replace(/\s+/g, " ").trim();
-
-function pageText(doc: ReturnType<DOMParser["parseFromString"]>, cap: number): string {
-  if (!doc) return "";
-  doc.querySelectorAll("script,style,noscript,svg,iframe").forEach((n) => (n as Element).remove());
-  const out: string[] = [];
-  doc.querySelectorAll("h1,h2,h3,h4,p,li,td,th,blockquote,address,a.button,button,label,figcaption,dt,dd").forEach((n) => {
-    const tag = (n as Element).tagName.toLowerCase();
-    const t = clean((n as Element).textContent || "");
-    if (!t || t.length < 2) return;
-    out.push(/^h[1-4]$/.test(tag) ? `\n## ${t}` : t);
-  });
-  const seen = new Set<string>();
-  return out.filter((t) => (seen.has(t) ? false : (seen.add(t), true))).join("\n").slice(0, cap);
-}
-
-// Wix addresses carry a size ("/v1/fill/w_290,..."). Ask for the owner's file instead, at most 1800px
-// (Wix never enlarges it), so photos are sharp and a 4 MB original doesn't slow the page down.
-const original = (u: string) =>
-  u.replace(/^(https:\/\/static\.wixstatic\.com\/media\/[^/?]+\.(jpe?g|png|webp))(\/v1\/.*)?$/i, "$1/v1/fit/w_1800,h_1800,q_85/photo.$2");
-
-function bestSrc(el: Element, base: string): string {
-  const srcset = el.getAttribute("srcset") || el.getAttribute("data-srcset") || "";
-  if (srcset) {
-    // Split on ", " only: Wix and Cloudinary addresses have commas inside them.
-    const last = srcset.split(/,\s+/).map((s) => s.trim().split(/\s+/)[0]).filter(Boolean).pop();
-    if (last) return original(abs(last, base));
-  }
-  const s = el.getAttribute("data-src") || el.getAttribute("data-lazy-src") || el.getAttribute("src") || "";
-  return s && !s.startsWith("data:") ? original(abs(s, base)) : "";
-}
-
-async function scrape(siteUrl: string): Promise<Scraped> {
-  const first = await get(normUrl(siteUrl));
-  if (!first) throw new Error(`Couldn't open ${siteUrl}`);
-  const base = first.url;
-  const host = new URL(base).hostname.replace(/^www\./, "");
-  const doc = new DOMParser().parseFromString(first.html, "text/html")!;
-  const raw = first.html;
-
-  const title = clean(doc.querySelector("title")?.textContent || "");
-  const description = doc.querySelector('meta[name="description"]')?.getAttribute("content") || doc.querySelector('meta[property="og:description"]')?.getAttribute("content") || "";
-  const lang = doc.documentElement?.getAttribute("lang") || "en";
-
-  const images: { src: string; alt: string }[] = [];
-  const seenImg = new Set<string>();
-  const addImg = (src: string, alt = "") => {
-    if (!src || seenImg.has(src) || /\.svg(\?|$)/i.test(src) && !/logo/i.test(src)) return;
-    if (/(pixel|tracking|facebook\.com\/tr|spacer|blank\.gif|gravatar|badge|icon-?\d*\.png)/i.test(src)) return;
-    seenImg.add(src);
-    images.push({ src, alt: clean(alt).slice(0, 120) });
-  };
-  let logo: string | null = null;
-  doc.querySelectorAll("img").forEach((n) => {
-    const el = n as Element;
-    const src = bestSrc(el, base);
-    const hint = `${el.getAttribute("alt") || ""} ${el.getAttribute("class") || ""} ${el.getAttribute("id") || ""} ${src}`;
-    if (!logo && /logo/i.test(hint) && !PARTNER.test(hint)) logo = src;
-    addImg(src, el.getAttribute("alt") || "");
-  });
-  // The picture in the page header is the business's own logo, whatever the file is called.
-  for (const n of doc.querySelectorAll("header img, #SITE_HEADER img, .header img")) {
-    const el = n as Element;
-    const src = bestSrc(el, base);
-    if (src && !PARTNER.test(`${el.getAttribute("alt") || ""} ${src}`)) {
-      logo = src;
-      break;
-    }
-  }
-  for (const m of raw.matchAll(/url\((['"]?)(https?:\/\/[^'")]+?\.(?:jpe?g|png|webp)(?:\?[^'")]*)?)\1\)/gi)) addImg(m[2]);
-  const og = doc.querySelector('meta[property="og:image"]')?.getAttribute("content");
-  if (og) addImg(abs(og, base), "og image");
-  if (!logo) {
-    const headerImg = doc.querySelector("header img, .header img, nav img");
-    if (headerImg) logo = bestSrc(headerImg as Element, base);
-  }
-
-  const navLinks: { text: string; href: string }[] = [];
-  doc.querySelectorAll("header a, nav a").forEach((n) => {
-    const el = n as Element;
-    const text = clean(el.textContent || "");
-    const href = abs(el.getAttribute("href") || "", base);
-    if (text && text.length < 40 && href.includes(host) && !navLinks.some((l) => l.text === text)) navLinks.push({ text, href });
-  });
-
-  const socials = [...new Set([...raw.matchAll(/https?:\/\/(?:www\.)?(?:facebook|instagram|linkedin|youtube|tiktok|x|twitter|yelp|pinterest)\.com\/[^\s"'<>)]+/gi)].map((m) => m[0]))].filter((s) => !/sharer|share\?|\/tr\?|plugins|dialog/i.test(s)).slice(0, 8);
-  const phones = [...new Set([...raw.matchAll(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/g)].map((m) => m[0].trim()))].slice(0, 3);
-  const emails = [...new Set([...raw.matchAll(/[\w.+-]+@[\w-]+\.[\w.]{2,}/g)].map((m) => m[0]))].filter((e) => !/\.(png|jpe?g|webp|gif)$/i.test(e) && !/sentry|wixpress|example|domain\.com/i.test(e)).slice(0, 3);
-  const colorCount = new Map<string, number>();
-  for (const m of raw.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)) {
-    const c = m[0].toLowerCase();
-    if (/^#(fff|ffffff|000|000000|f{3,6}|e{3,6}|d{3,6}|c{3,6}|333|333333|666|666666|999|999999)$/.test(c)) continue;
-    colorCount.set(c, (colorCount.get(c) || 0) + 1);
-  }
-  const colors = [...colorCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([c]) => c);
-  const themeColor = doc.querySelector('meta[name="theme-color"]')?.getAttribute("content");
-  if (themeColor) colors.unshift(themeColor);
-
-  let text = pageText(doc, 7000);
-  if (text.length < 400) {
-    // JS-built sites (Wix, Squarespace…): read the rendered text instead.
-    try {
-      const r = await fetch(`https://r.jina.ai/${base}`, { headers: { Accept: "text/plain" }, signal: AbortSignal.timeout(25000) });
-      if (r.ok) {
-        const t = await r.text();
-        text = t.slice(0, 9000);
-        for (const m of t.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)) {
-          addImg(m[2], m[1]);
-          if (!logo && /logo/i.test(m[1] + m[2])) logo = m[2];
-        }
-      }
-    } catch {
-      /* keep what we have */
-    }
-  }
-
-  // A few inner pages for real content (services, about, menu, prices, contact).
-  const wanted = navLinks
-    .filter((l) => l.href.replace(/[#?].*$/, "").replace(/\/$/, "") !== base.replace(/[#?].*$/, "").replace(/\/$/, ""))
-    .filter((l) => !/#/.test(new URL(l.href).hash || ""))
-    .sort((a, b) => Number(/servic|about|menu|price|treat|product|team|contact|work|gallery/i.test(b.text)) - Number(/servic|about|menu|price|treat|product|team|contact|work|gallery/i.test(a.text)))
-    .slice(0, 4);
-  const pages = (
-    await Promise.all(
-      wanted.map(async (l) => {
-        const r = await get(l.href, 10000);
-        if (!r) return null;
-        const d = new DOMParser().parseFromString(r.html, "text/html");
-        d?.querySelectorAll("img").forEach((n) => {
-          const el = n as Element;
-          addImg(bestSrc(el, r.url), el.getAttribute("alt") || "");
-        });
-        return { url: r.url, title: l.text, text: pageText(d, 2500) };
-      }),
-    )
-  ).filter(Boolean) as Scraped["pages"];
-
-  return {
-    url: base,
-    title,
-    description,
-    logo,
-    images: images.slice(0, 40),
-    nav: navLinks.map((l) => l.text).slice(0, 10),
-    text,
-    pages,
-    phones,
-    emails,
-    socials,
-    colors: [...new Set(colors)].slice(0, 6),
-    lang,
-  };
-}
-
-type Pic = { src: string; alt: string; ok: boolean; w: number; h: number };
-
-// Width and height from the first bytes of a PNG, GIF, WebP or JPEG (0 when unknown).
-export function pixelSize(b: Uint8Array): [number, number] {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const tag = (i: number, n: number) => String.fromCharCode(...b.subarray(i, i + n));
-  if (b.length > 30) {
-    if (tag(1, 3) === "PNG") return [v.getUint32(16), v.getUint32(20)];
-    if (tag(0, 3) === "GIF") return [v.getUint16(6, true), v.getUint16(8, true)];
-    if (tag(0, 4) === "RIFF" && tag(8, 4) === "WEBP") {
-      if (tag(12, 4) === "VP8X") return [1 + (b[24] | (b[25] << 8) | (b[26] << 16)), 1 + (b[27] | (b[28] << 8) | (b[29] << 16))];
-      if (tag(12, 4) === "VP8L") return [1 + (((b[22] & 0x3f) << 8) | b[21]), 1 + (((b[24] & 0xf) << 10) | (b[23] << 2) | (b[22] >> 6))];
-      return [v.getUint16(26, true) & 0x3fff, v.getUint16(28, true) & 0x3fff];
-    }
-    if (b[0] === 0xff && b[1] === 0xd8) {
-      for (let i = 2; i + 9 < b.length && b[i] === 0xff; i += 2 + v.getUint16(i + 2)) {
-        const m = b[i + 1];
-        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [v.getUint16(i + 7), v.getUint16(i + 5)];
-      }
-    }
-  }
-  return [0, 0];
-}
-
-// Keep images that load, with their real size, so a small old picture is never stretched.
-async function liveImages(list: { src: string; alt: string }[]): Promise<Pic[]> {
-  return await Promise.all(
-    list.map(async (i) => {
-      const dead = { ...i, ok: false, w: 0, h: 0 };
-      try {
-        const r = await fetch(i.src, { headers: { "User-Agent": UA, Range: "bytes=0-65535" }, signal: AbortSignal.timeout(8000) });
-        if (!(r.ok || r.status === 206) || !(r.headers.get("content-type") || "").startsWith("image/")) return r.body?.cancel(), dead;
-        const reader = r.body!.getReader();
-        let head = new Uint8Array(0);
-        while (head.length < 65536) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const joined = new Uint8Array(head.length + value.length);
-          joined.set(head);
-          joined.set(value, head.length);
-          head = joined;
-        }
-        reader.cancel().catch(() => {});
-        const [w, h] = pixelSize(head);
-        return { ...i, ok: !(w && w < 60), w, h };
-      } catch {
-        return dead;
-      }
-    }),
-  );
 }
 
 // ---------------- writing the homepage ----------------
@@ -407,6 +158,7 @@ NAVIGATION (real page names): ${s.nav.join(" | ") || "Home, About, Services, Con
 LOGO URL: ${s.logo || "none — set the business name as a styled wordmark"}
 BRAND COLOURS FOUND ON THE SITE: ${s.colors.join(", ") || "none found — choose a palette that fits the industry"}
 PHONE: ${s.phones.join(", ") || "not given"}
+FAX: ${s.faxes.join(", ") || "none"} (show it only as "Fax", small, never as a number to call)
 EMAIL: ${s.emails.join(", ") || "not given"}
 SOCIAL LINKS: ${s.socials.join(" ") || "none"}
 
@@ -455,7 +207,11 @@ medical or dental results, dishes or products presented as what they sell, award
 
 type Made = { src: string; alt: string; w: number; h: number };
 type Plan = { business: string; photos: { alt: string; prompt: string }[] };
-const jsonIn = (t: string) => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+const jsonIn = (t: string) => {
+  const from = t.indexOf("{"), to = t.lastIndexOf("}");
+  if (from < 0 || to < from) throw new Error(`no JSON in the answer (${t.length} characters)`);
+  return JSON.parse(t.slice(from, to + 1));
+};
 
 async function ask(content: unknown[], max: number): Promise<{ text: string; cost: number }> {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -490,7 +246,7 @@ ${PHOTO_RULES}
 
 SITE TITLE: ${s.title}
 DESCRIPTION: ${s.description}
-${s.text.slice(0, 3000)}` }], 1500);
+${s.text.slice(0, 3000)}` }], 6000);
   const plan = jsonIn(out.text) as Plan;
   plan.photos = (plan.photos || []).slice(0, want);
   return { plan, cost: out.cost };
@@ -516,7 +272,7 @@ async function badPhotos(made: Made[]): Promise<{ bad: number[]; cost: number }>
   const out = await ask([
     ...made.flatMap((m, i) => [{ type: "text", text: `PHOTO ${i}` }, { type: "image", source: { type: "url", url: m.src } }]),
     { type: "text", text: `These AI photos are for a real business's website. Reject one if it has readable or garbled text, a logo or brand badge, wrong hands, fingers, limbs or faces, impossible objects or tool use, or anything on this list.\n${PHOTO_RULES}\nReturn only JSON: {"reject":[{"photo":0,"why":""}]}` },
-  ], 500);
+  ], 4000);
   return { bad: (jsonIn(out.text).reject || []).map((x: { photo: number }) => Number(x.photo)), cost: out.cost };
 }
 
