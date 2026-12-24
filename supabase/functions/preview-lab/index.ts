@@ -2,7 +2,6 @@
 //   run {secret, website, business} → project (status previews_expired, source_app "lab") → brief → build A+B → look → fix
 //   Every stage runs in its own invocation, so none hits the time limit. Viewed at swiftlift.app/pv/<projectId>/<A|B>.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { ImageMagick, initializeImageMagick, MagickFormat, MagickGeometry } from "npm:@imagemagick/magick-wasm@0.0.30";
 import { liveImages, scrape } from "../_shared/scrape.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
@@ -47,6 +46,46 @@ async function tiles(label: string, d: string, step: number, max: number): Promi
     }
   });
   return out;
+}
+
+async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350) {
+  const until = Date.now() + seconds * 1000;
+  const key = Deno.env.get("ANTHROPIC_API_KEY") || (await cfg("anthropic_api_key"));
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: max, stream: true, output_config: { effort }, system, messages: [{ role: "user", content }] }),
+    signal: AbortSignal.timeout(375000),
+  });
+  if (!r.ok) throw new Error(`${model} ${r.status}: ${(await r.text()).slice(0, 400)}`);
+  let text = "", inTok = 0, outTok = 0, stop = "", buf = "";
+  for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
+    buf += part;
+    const lines = buf.split("\n");
+    buf = lines.pop()!;
+    for (const l of lines) {
+      if (!l.startsWith("data: ")) continue;
+      const e = JSON.parse(l.slice(6));
+      if (e.type === "message_start") inTok = e.message.usage.input_tokens;
+      if (e.type === "content_block_delta" && e.delta.type === "text_delta") text += e.delta.text;
+      if (e.type === "message_delta") { outTok = e.usage.output_tokens; stop = e.delta.stop_reason; }
+      if (e.type === "error") throw new Error(JSON.stringify(e.error));
+    }
+    if (Date.now() > until) { stop = "time"; outTok ||= Math.round(text.length / 3); break; }
+  }
+  return { text, inTok, outTok, stop, model };
+}
+const asJson = (t: string) => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+
+// Pictures of a page, cut into screens, made by preview-shot (own function: image work uses up the CPU limit).
+async function screens(label: string, url: string, strategy: "desktop" | "mobile", max: number): Promise<Block[]> {
+  const secret = await cfg("ingest_secret");
+  for (let i = 0; i < 2; i++) {
+    const r = await fetch(`${BASE}/functions/v1/preview-shot`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret, url, strategy, max }), signal: AbortSignal.timeout(120000) }).catch(() => null);
+    const d = r?.ok ? await r.json() : null;
+    if (d?.urls?.length) return d.urls.flatMap((u: string, k: number) => [txt(`${label}, screen ${k + 1} from the top`), imgUrl(u)]);
+  }
+  return [];
 }
 
 async function claude(model: string, effort: string, system: string, content: Block[], max: number, seconds = 350) {
@@ -148,9 +187,8 @@ async function brief(id: string) {
   const { p } = await load(id);
   const s = await scrape(p.source_url);
   const images = (await liveImages(s.images)).filter((i) => i.ok).map(({ src, alt }) => ({ src, alt }));
-  const old = await shot(p.source_url, "desktop");
-  const content: Block[] = [];
-  if (old) content.push(...(await tiles("THEIR WEBSITE TODAY", old, 1500, 4)));
+  const old = await screens("THEIR WEBSITE TODAY", p.source_url, "desktop", 4);
+  const content: Block[] = [...old];
   images.filter((i) => usable(i.src)).slice(0, 14).forEach((i) => content.push(txt(`IMAGE ${i.src} (alt: ${i.alt || "none"})`), imgUrl(i.src)));
   content.push(txt(`BUSINESS: ${p.business_name}
 SITE: ${s.url}
@@ -177,7 +215,7 @@ Before answering, test each concept: put a competitor's logo on it. If it still 
 
 ${CRAFT}`));
   const out = await claude(DESIGN, "medium", "You are an award-winning brand and web designer who hates templates.", content, 20000);
-  const base = { plan: asJson(out.text), site: { ...s, images }, old: !!old };
+  const base = { plan: asJson(out.text), site: { ...s, images }, old };
   await save(id, "A", { qc: base }, out);
   await save(id, "B", { qc: base });
   await Promise.all(["A", "B"].map((v) => next({ action: "build", id, v })));
@@ -237,12 +275,12 @@ async function store(id: string, v: string, out: Used & { text: string; stop: st
 // 3. Look at the finished page like a customer would, on both screens, next to the old site.
 async function look(id: string, v: string, n: number) {
   const { p, row } = await load(id);
-  const { plan, looks = [] } = row(v).qc;
+  const { plan, looks = [], old = [] } = row(v).qc;
   const url = `https://swiftlift.app/pv/${id}/${v}?n=${n}-${Date.now()}`;
-  const [d, m, old] = await Promise.all([shot(url, "desktop"), shot(url, "mobile"), shot(p.source_url, "desktop")]);
-  if (!d || !m) throw new Error("could not take the pictures");
-  const c: Block[] = [...(await tiles("NEW PAGE desktop", d, 1300, 8)), ...(await tiles("NEW PAGE phone", m, 1500, 7))];
-  if (old) c.push(...(await tiles("THEIR OLD SITE", old, 1300, 2)));
+  const d = await screens("NEW PAGE desktop", url, "desktop", 8);
+  const m = await screens("NEW PAGE phone", url, "mobile", 7);
+  if (!d.length || !m.length) throw new Error("could not take the pictures");
+  const c: Block[] = [...d, ...m, ...(Array.isArray(old) ? old.slice(0, 4).map((b: Any) => (b.type === "text" ? txt(b.text.replace("THEIR WEBSITE TODAY", "THEIR OLD SITE")) : b)) : [])];
   if (usable(plan.logo?.url)) c.push(txt("THE REAL LOGO:"), imgUrl(plan.logo.url));
   c.push(txt(`You are the design director who decides if this goes to ${p.business_name}. Be hard to please. The concept was: ${plan[v].idea}
 Judge only what the pictures show. A slider shows one slide, that is fine.
@@ -254,7 +292,7 @@ Return only JSON: {"stop":[],"fresh":0,"brand":0,"craft":0,"calm":0,"fixes":["th
   const pass = !r.stop.length && [r.fresh, r.brand, r.craft, r.calm].every((x: number) => x >= PASS);
   const done = pass || n >= MAX_FIX;
   await save(id, v, {
-    qc: { looks: [...looks, { n, ...r, pass }] },
+    qc: { looks: [...looks, { n, ...r, pass }], shots: [...d, ...m] },
     ...(done ? { status: pass ? "ready" : "failed", error: pass ? null : JSON.stringify(r).slice(0, 900), finished_at: new Date().toISOString() } : {}),
   }, out);
   if (!done) await next({ action: "fix", id, v, n: n + 1 });
@@ -265,11 +303,7 @@ async function fix(id: string, v: string, n: number) {
   const { row } = await load(id);
   const { html, qc } = row(v);
   const last = qc.looks.at(-1);
-  const url = `https://swiftlift.app/pv/${id}/${v}?f=${n}-${Date.now()}`;
-  const [d, m] = await Promise.all([shot(url, "desktop"), shot(url, "mobile")]);
-  const c: Block[] = [];
-  if (d) c.push(...(await tiles("Your page, desktop", d, 1300, 8)));
-  if (m) c.push(...(await tiles("Your page, phone", m, 1500, 7)));
+  const c: Block[] = [...(qc.shots || [])];
   c.push(txt(`The design director sent your page back.
 MUST FIX: ${JSON.stringify(last.stop)}
 SCORES: fresh ${last.fresh}, brand ${last.brand}, craft ${last.craft}, calm ${last.calm} (each needs ${PASS})
@@ -302,11 +336,6 @@ Deno.serve(async (req) => {
   const b = await req.json().catch(() => ({}));
   const secret = await cfg("ingest_secret");
   if (!secret || b.secret !== secret) return json({ error: "unauthorized" }, 401);
-  if (b.action === "tiles") {
-    const t0 = performance.now(), d = await shot(b.url, "desktop"), t1 = performance.now();
-    const t = d ? await tiles("x", d, 1300, 8) : [];
-    return json({ shot: t1 - t0, cut: performance.now() - t1, n: t.length / 2, size: d?.length });
-  }
   if (b.action === "redo") {
     EdgeRuntime.waitUntil(next({ action: b.step, id: b.id, v: b.v, n: 0 }));
     return json({ ok: true });
