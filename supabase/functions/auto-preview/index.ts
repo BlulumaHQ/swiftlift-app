@@ -406,6 +406,14 @@ async function actionStart(b: Record<string, any>) {
 
   const versions = brand === "swiftsite" ? ["A"] : ["A", "B"];
   await db.from("auto_previews").upsert(versions.map((v) => ({ project_id: project!.id, version: v, status: "queued", html: null, qc: null, error: null })), { onConflict: "project_id,version" });
+  // Orders on the desk list are made by Claude on Sony's subscription, woken by n8n (preview-desk). Everyone else stays on the API engine below.
+  const desk = ((await config("desk_emails")) || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+  if (desk.includes(email)) {
+    await db.from("auto_previews").update({ status: "building", started_at: new Date().toISOString(), qc: { desk: new Date().toISOString() } }).eq("project_id", project.id);
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/preview-desk`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "open", secret: b.secret, projectId: project.id }) });
+    await r.body?.cancel();
+    return { ok: true, projectId: project.id, versions, desk: true };
+  }
   for (const v of versions) {
     EdgeRuntime.waitUntil(
       fetch(SELF, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "build", secret: b.secret, projectId: project.id, v }) }).catch((e) => console.error("kick build", e)),
@@ -545,7 +553,7 @@ async function finalize(projectId: string) {
       linkB: brand === "swiftsite" ? undefined : viewB,
       pages: "Home",
       auto: true,
-      note: rows.some((r) => r.qc?.photos?.made?.length) ? "Some photos in this concept are samples. We'll swap in your own before we go live." : undefined,
+      note: rows.some((r) => r.qc?.photos?.made?.length || r.qc?.desk) ? "Some photos in this concept are samples. We'll swap in your own before we go live." : undefined,
     }),
   });
   const out = await r.json().catch(() => ({}));
@@ -596,6 +604,10 @@ Deno.serve(async (req) => {
         await requireSecret(b.secret);
         EdgeRuntime.waitUntil(actionBuild(b).catch((e) => console.error("[auto-preview] build", e)));
         return json({ ok: true, building: true });
+      case "finish": // preview-desk: a version got its verdict
+        await requireSecret(b.secret);
+        await finalize(String(b.projectId || ""));
+        return json({ ok: true });
       case "html":
         return json(await actionHtml(b));
       case "status":
