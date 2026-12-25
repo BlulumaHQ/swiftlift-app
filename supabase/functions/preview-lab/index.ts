@@ -143,7 +143,39 @@ async function save(id: string, v: string, patch: Record<string, Any>, used?: Us
   }).eq("project_id", id).eq("version", v);
 }
 async function next(body: Record<string, unknown>) {
-  await fetch(SELF, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, secret: await cfg("ingest_secret") }) });
+  const secret = await cfg("ingest_secret");
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(SELF, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, secret }) });
+      await r.body?.cancel();
+      if (r.status !== 429 || i > 3) return;
+    } catch (e) { // several businesses at once: the platform says how long to wait
+      const m = String((e as Error)?.message || e);
+      if (i > 3 || !/rate limit/i.test(m)) throw e;
+      await new Promise((ok) => setTimeout(ok, Math.min(Number(m.match(/after (\d+)ms/)?.[1]) || 20000, 65000) + Math.random() * 4000));
+      continue;
+    }
+    await new Promise((ok) => setTimeout(ok, 20000));
+  }
+}
+// The client's pictures move to our own storage first. Old sites serve them over plain http, block other
+// sites from showing them, or go offline; a preview must not break because of that.
+async function keepImages(id: string, list: Any[]): Promise<Record<string, string>> {
+  const map: Record<string, string> = {};
+  await Promise.all(list.filter((i) => usable(i.src)).slice(0, 24).map(async (i, n) => {
+    try {
+      const r = await fetch(i.src, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140 Safari/537.36" }, signal: AbortSignal.timeout(15000) });
+      const type = (r.headers.get("content-type") || "").split(";")[0].trim();
+      const ext = ({ "image/jpeg": "jpg", "image/jpg": "jpg", "image/pjpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" } as Record<string, string>)[type];
+      if (!r.ok || !ext) return void (await r.body?.cancel());
+      const bytes = await r.arrayBuffer();
+      if (bytes.byteLength > 4_900_000) return; // too big for the reader; the address stays theirs if it is https
+      const path = `made/${id}/own-${n}.${ext}`;
+      const { error } = await db.storage.from("preview-assets").upload(path, bytes, { contentType: ext === "jpg" ? "image/jpeg" : type, upsert: true });
+      if (!error) map[i.src] = `${BUCKET}/${path}`;
+    } catch (e) { console.error("[own]", i.src, String((e as Error)?.message || e)); }
+  }));
+  return map;
 }
 const usable = (u?: string | null) => !!u && !/\.(svg|avif|ico)(\?|$)/i.test(u);
 
@@ -152,7 +184,10 @@ async function brief(id: string) {
   const { p } = await load(id);
   const two = p.brand !== "swiftsite";
   const s = await scrape(p.source_url);
-  const images = (await liveImages(s.images)).filter((i) => i.ok).map(({ src, alt, w, h }) => ({ src, alt, w, h }));
+  const live = (await liveImages(s.images)).filter((i) => i.ok).map(({ src, alt, w, h }) => ({ src, alt, w, h }));
+  const own = await keepImages(id, s.logo && !live.some((i) => i.src === s.logo) ? [...live, { src: s.logo }] : live);
+  const images = live.map((i) => ({ ...i, src: own[i.src] || i.src })).filter((i) => i.src.startsWith("https://"));
+  s.logo = (s.logo && own[s.logo]) || (s.logo?.startsWith("https://") ? s.logo : null);
   const size = (i: Any) => (i.w ? `${i.w}x${i.h}px${i.w < 900 ? ", too small for a hero" : ""}` : "size unknown");
   const old = await screens("THEIR WEBSITE TODAY", p.source_url, "desktop", 4);
   const content: Block[] = [...old];
