@@ -103,6 +103,7 @@ Page
 - Footer is designed: a full-width closing scene that finishes the idea, with a photo or the deep brand shade, the phone number or main action very large, a short form if they have one, then their real logo file across the full width if it is wide enough, links and credit. Never plain columns. Do not retype the logo in another font as a big wordmark.
 - Header logo: a wide logo 56 to 64px tall on desktop and 44 to 50px on phones, header up to 92px and 72px. A round, square or tall logo 88 to 112px on desktop and 64 to 76px on phones; it may hang over the hero edge. flex:none. Its lettering must be readable. The logo is never used as a slider handle or tiny ornament.
 Facts
+- Nothing that goes out of date: no "open now", "opens Friday", holiday closing notices, sales or event dates copied from the old site. Regular weekly hours only.
 - Only facts given. Never invent numbers, awards, reviews, names, dates or promises. If there are no reviews, there is no review section. If a person or place has no photo, leave the photo out by design; never a "coming soon" tile or empty box.
 - Leave behind what belongs to the old website only: its copyright year (use the current year, ${new Date().getFullYear()}), the credit of its web designer, "powered by" lines, notices about past dates.
 - When there are few photos, the page still needs one or two sections with real presence: a very large true figure, a price list set beautifully, a tinted full-width band. Clean but plain is not enough.
@@ -369,12 +370,14 @@ Fixes repair or remove. Never ask for the concept to be drawn, explained or made
 type Side = { beats_old: boolean; stop: string[]; match: number; fresh: number; craft: number; calm: number };
 const marks = (s: Side) => [s.match, s.fresh, s.craft, s.calm];
 const sum = (s: Side) => marks(s).reduce((a, b) => a + b);
-const passes = (s: Side) => s.beats_old === true && !s.stop.length && Math.min(...marks(s)) >= 7 && sum(s) / 4 >= 7.5;
+// Calibrated on Sony's own verdicts (2026-12-24): he passed pages with craft 6 on one screen when both
+// screens beat the old site and nothing was broken. Craft 6 on both screens still fails.
+const passes = (s: Side) => s.beats_old === true && !s.stop.length && Math.min(s.match, s.fresh, s.calm) >= 7 && s.craft >= 6 && sum(s) / 4 >= 7.5;
 async function gotLook(id: string, v: string, n: number, out: Out) {
   const { row } = await load(id);
   const { looks = [], pics } = row(v).qc;
   const r = asJson(out.text) as { desktop: Side; phone: Side; fixes: string[] };
-  const pass = passes(r.desktop) && passes(r.phone);
+  const pass = passes(r.desktop) && passes(r.phone) && Math.max(r.desktop.craft, r.phone.craft) >= 7;
   const done = pass || n >= MAX_FIX;
   // Keep the best round, not the last one. The weaker screen decides.
   const worth = (s: Side) => sum(s) - 2 * s.stop.length - (s.beats_old ? 0 : 4);
