@@ -2,6 +2,7 @@
 
 新的放最上面。格式：`- YYYY-MM-DD：決定內容（為什麼）`。資料來源：roadmap.md、AGENTS.md 與 git commit 訊息。
 
+- 2026-12-24：預覽引擎 v4 第二批（更舊、更多元的 5 家：律師 Piché、修船 Blue Marine、雞舍 Duncan、石頭店 Rockhound、磨地板 All-In）。Sony 對第一批三家的判定是全部通過，包括引擎擋下的 Fraser，所以及格線放寬：兩邊都要贏舊網站、沒有硬傷、match/fresh/calm 至少 7、craft 至少 6、平均 7.5，而且至少一邊 craft 有 7。舊線自己過：Piché、Blue Marine；新線才過：Duncan、Rockhound、All-In。真正完全沒有人插手的是 2／5：Duncan、Rockhound 的狀態是人工改成過關，Rockhound 另刪一行會過期的營業狀態，All-In 的 logo 是人工從舊網站畫面裁的。修好的洞：客人圖片先搬到我們的儲存空間；平台限流會等；CSS 背景裡的 logo 也找；404 不算 logo；不准寫會過期的字（今天有開、節日公告）；OpenAI 到花費上限時停下並寫明原因，不拿備用圖頂替。還沒做：logo 直接印在背景圖裡的舊網站，引擎還不會自己裁。Claude 費用每家 US$0.86–1.60，OpenAI 圖片另計。
 - 2026-12-24：預覽引擎 v4（`preview-lab`，仍只在測試，不寄信）。Sony 給手工 Mainland 9 分，做法搬進引擎：重製客人自己的照片、電腦和手機各一張 hero、每張圖先檢查、審稿跟舊網站比，輸給舊網站＝不過關。修正最多 3 輪。三家自動結果：Dan the Man 過、Metro Dogs 過、Fraser Valley Tree 沒過（四輪都贏舊站、沒有硬傷，但電腦版做工 6，要 7）→ 正確擋下。Claude 費用每家 US$1.5–2.0，OpenAI 圖片另計。等 Sony 打分數才進正式引擎。
 - 2026-12-24：v3 測試頁被 Sony 退件（四家都比原本網站醜）。改成先手工做一家當標準：`lab-pages/mainland.html`（測試頁 /pv/b42d1b7b-06b5-404e-88d2-d2c55daf6265/B）。有效的做法：把客人自己的小照片用 OpenAI 重製成大圖，電腦和手機各一張構圖；真人照片不用 AI 改；車門小字和電話會被 AI 亂寫，一律去掉；滿版照片，不縮成小框；用客人的價目和知識做一個能操作的東西。Sony 給到 8.5 分才搬進引擎。正式系統自動寄預覽不暫停（Sony）。
 - 2026-12-24：預覽引擎 v3（`preview-lab`，仍只在測試）。停掉的原因是 Supabase 2 秒 CPU 上限，改用 Anthropic 批次 API（半價，用 `tick` 每分鐘收件），沒再停過。電腦和手機各自評分、兩邊都要及格（Sony 要求）；顏色只用客人 logo 的顏色和近親，標題字體要像 logo 的字（Sony：其他版用色太大膽、字體跟 logo 不搭）。測試改用網站過時的本地商家。客人網站擋外連圖片時預覽會全變警告圖，搬進正式引擎前要先處理。

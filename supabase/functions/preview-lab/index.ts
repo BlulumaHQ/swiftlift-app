@@ -188,7 +188,9 @@ async function brief(id: string) {
   const live = (await liveImages(s.images)).filter((i) => i.ok).map(({ src, alt, w, h }) => ({ src, alt, w, h }));
   const own = await keepImages(id, s.logo && !live.some((i) => i.src === s.logo) ? [...live, { src: s.logo }] : live);
   const images = live.map((i) => ({ ...i, src: own[i.src] || i.src })).filter((i) => i.src.startsWith("https://"));
-  s.logo = (s.logo && own[s.logo]) || (s.logo?.startsWith("https://") ? s.logo : null);
+  // Old stylesheets still name logo files that are long gone: only an address that answers with a picture counts.
+  const real = async (u: string) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); await r.body?.cancel(); return r.ok && /^image\//.test(r.headers.get("content-type") || ""); } catch { return false; } };
+  s.logo = (s.logo && own[s.logo]) || (s.logo?.startsWith("https://") && (await real(s.logo)) ? s.logo : null);
   const size = (i: Any) => (i.w ? `${i.w}x${i.h}px${i.w < 900 ? ", too small for a hero" : ""}` : "size unknown");
   const old = await screens("THEIR WEBSITE TODAY", p.source_url, "desktop", 4);
   const content: Block[] = [...old];
