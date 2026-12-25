@@ -457,6 +457,13 @@ async function photo(b: Any) {
   if (error) throw error;
   console.log("[photo]", b.path, JSON.stringify(d.usage || {}));
 }
+// The picture account is empty or at its spend limit: every page would get weak stand-ins, so stop the page and say why.
+async function outOfMoney(path: string, e: Any) {
+  if (!/spend limit|insufficient_quota|exceeded your current quota|billing/i.test(String(e?.message || e))) return false;
+  const [, id, v] = String(path).match(/^made\/([0-9a-f-]{36})\/([AB])-/) || [];
+  if (id) await db.from("auto_previews").update({ status: "failed", error: "photos: the OpenAI account is at its spend limit; raise it, then run this page again", finished_at: new Date().toISOString() }).eq("project_id", id).eq("version", v);
+  return true;
+}
 async function copy(b: Any) {
   const r = await fetch(b.url);
   if (!r.ok) throw new Error(`copy ${r.status}`);
@@ -499,7 +506,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, open: data?.length || 0 });
   }
   if (b.action === "photo" || b.action === "copy") {
-    EdgeRuntime.waitUntil((b.action === "photo" ? photo(b) : copy(b)).catch(async (e) => { console.error("[photo]", b.path, String(e?.message || e)); if (b.action === "photo" && !b.again) await next({ ...b, again: true }); }).catch((e) => console.error("[photo]", b.path, String(e?.message || e))));
+    EdgeRuntime.waitUntil((b.action === "photo" ? photo(b) : copy(b)).catch(async (e) => { console.error("[photo]", b.path, String(e?.message || e)); if (await outOfMoney(b.path, e)) return; if (b.action === "photo" && !b.again) await next({ ...b, again: true }); }).catch((e) => console.error("[photo]", b.path, String(e?.message || e))));
     return json({ ok: true });
   }
   if (b.action === "page") { // a hand-made page from this repo (lab-pages/), shown on an existing lab row
