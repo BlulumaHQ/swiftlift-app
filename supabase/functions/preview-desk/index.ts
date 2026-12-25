@@ -94,6 +94,15 @@ async function files(urls: string[]) {
   }));
 }
 
+// A sentence in quotation marks must stand word for word in the text collected from the client's site.
+const plain = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#?\w+;/g, " ").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export function strangeQuotes(html: string, site: unknown): string[] {
+  const s = site as { text?: string; pages?: { text?: string }[] } | null;
+  const have = ` ${plain([s?.text || "", ...(s?.pages || []).map((p) => p.text || "")].join(" "))} `;
+  const body = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+  return [...body.matchAll(/(?:“|&ldquo;)([\s\S]{12,700}?)(?:”|&rdquo;)/g)].map((m) => plain(m[1])).filter((q) => q.split(" ").length > 3 && !have.includes(` ${q} `));
+}
+
 Deno.serve(async (req) => {
   const b = await req.json().catch(() => ({})) as Any;
   const id = String(b.projectId || "").toLowerCase(), v = b.v === "B" ? "B" : "A";
@@ -131,6 +140,8 @@ Deno.serve(async (req) => {
       const r = await fetch(`${RAW}/${b.commit}/pages/${id}/${v}.html`);
       const html = r.ok ? await r.text() : "";
       if (!/^\s*<!doctype html>/i.test(html) || html.length < 8000 || !/<\/html>\s*$/i.test(html)) return json({ error: `page not complete (${r.status}, ${html.length})` }, 400);
+      const strange = strangeQuotes(html, (await row(id, "A"))?.qc?.site);
+      if (strange.length) return json({ error: "these quotes are not on the client's website; use a real one or remove them", quotes: strange }, 400);
       const safe = /name=["']robots["']/i.test(html) ? html : html.replace(/<head([^>]*)>/i, `<head$1><meta name="robots" content="noindex, nofollow">`);
       await put(id, v, { commit: b.commit }, { html: safe, status: "building", model: "claude-subscription" });
       return json({ ok: true, length: html.length });

@@ -36,6 +36,14 @@
 - 2026-11-19：新增 `llms.txt`，所有頁面 title / meta 以 facelift 為主。
 - 2026-11-19：品牌更新：Before→After 視覺語言、paper / ink / violet / highlighter 色票、Archivo 標題。
 
+## 2026-12-25 Preview 改由月費 Claude 做（n8n 叫醒），API 只當備援
+- 決定：客人下單 → preview-desk 收資料 → n8n 叫醒 Claude 任務 → A+B 兩版 → 自動寄出。目前只接 app_config `desk_emails` 裡的測試信箱，真客人照舊。
+- 原因：API 版一店約 US$2–3、45–75 分鐘，Sony 覺得太貴太慢；目標 15–25 分鐘。之後要用 API 一定先報價再問。
+- 試跑（Henry Strobel 小提琴店，在對話裡手動做）：下單到收信 13 分 45 秒；當中「叫醒」還沒測。
+- 試跑抓到：頁面用了客人網站上沒有的引言 → `page` 現在會自動退回原站找不到的引言；抓資料漏了主標題連結的頁面 → scrape.ts 已補。
+- 其他：OpenAI 照片 key 每月上限 US$10 → US$30（Sony 12/25 同意）。
+- 誰決定：Sony（「yes」）。退回舊版：auto-preview 釘回 9eb2b1f485316f9da71e4b2d40456c59bd3541dc。
+
 ## 早期（日期不明）
 - 首頁與 /portfolio 的作品展示改用只讀的 CMS 目錄，保留其他區塊與共用素材（roadmap.md，已完成，沒有日期）。
 - 不改寫已推送的 git 歷史（AGENTS.md，沒有日期）。

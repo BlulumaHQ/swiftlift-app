@@ -139,7 +139,7 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
     const el = n as Element;
     const src = bestSrc(el, base);
     const hint = `${el.getAttribute("alt") || ""} ${el.getAttribute("class") || ""} ${el.getAttribute("id") || ""} ${src}`;
-    if (!logo && /logo/i.test(hint) && !PARTNER.test(hint)) logo = src;
+    if (!logo && /logo|trade-?mark/i.test(hint) && !PARTNER.test(hint)) logo = src;
     addImg(src, el.getAttribute("alt") || "");
   });
   // The picture in the page header is the business's own logo, whatever the file is called.
@@ -166,16 +166,19 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
   }
 
   const navLinks: { text: string; href: string }[] = [];
-  const addNav = (n: unknown) => {
+  const big = new Set<string>(); // pages linked from a headline: on old sites that is the page that matters most
+  const addNav = (n: unknown, max = 40) => {
     const el = n as Element;
     const text = clean(el.textContent || "");
     const href = abs(el.getAttribute("href") || "", base);
     if (!/^https?:/i.test(href) || new URL(href).hostname.replace(/^www\./, "") !== host || /\.(jpe?g|png|gif|webp|pdf)$/i.test(href)) return;
-    if (text && text.length < 40 && !navLinks.some((l) => l.text === text)) navLinks.push({ text, href });
+    if (max > 40) big.add(href);
+    if (text && text.length < max && !navLinks.some((l) => l.text === text)) navLinks.push({ text, href });
   };
-  doc.querySelectorAll("header a, nav a").forEach(addNav);
+  doc.querySelectorAll("h1 a, h2 a").forEach((n) => addNav(n, 120));
+  doc.querySelectorAll("header a, nav a").forEach((n) => addNav(n));
   // Old sites have no <header> or <nav>: their menu is just links on the page.
-  if (navLinks.length < 2) doc.querySelectorAll("a").forEach(addNav);
+  if (navLinks.length < 2 + big.size) doc.querySelectorAll("a").forEach((n) => addNav(n));
 
   const socials = [...new Set([...raw.matchAll(/https?:\/\/(?:www\.)?(?:facebook|instagram|linkedin|youtube|tiktok|x|twitter|yelp|pinterest)\.com\/[^\s"'<>)]+/gi)].map((m) => m[0]))].filter((s) => !/sharer|share\?|\/tr\?|plugins|dialog/i.test(s)).slice(0, 8);
   let allHtml = raw; // plus the inner pages below: phone and email are often only on the contact page
@@ -208,12 +211,12 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
   }
 
   // A few inner pages for real content (services, about, menu, prices, contact).
-  const rank = (t: string) => (/contact/i.test(t) ? 3 : /servic|about|menu|price|treat|product|team/i.test(t) ? 2 : /work|gallery|project|portfolio|before/i.test(t) ? 1 : 0);
+  const rank = (t: string) => (/contact|visit|location|directions|our shop|\blocal\b/i.test(t) ? 3 : /servic|about|menu|price|treat|product|team/i.test(t) ? 2 : /work|gallery|project|portfolio|before/i.test(t) ? 1 : 0);
   const wanted = navLinks
     .filter((l) => l.href.replace(/[#?].*$/, "").replace(/\/$/, "") !== base.replace(/[#?].*$/, "").replace(/\/$/, ""))
     .filter((l) => !/#/.test(new URL(l.href).hash || ""))
-    .sort((a, b) => rank(b.text) - rank(a.text))
-    .slice(0, 5);
+    .sort((a, b) => (big.has(b.href) ? 4 : rank(b.text)) - (big.has(a.href) ? 4 : rank(a.text)))
+    .slice(0, 6);
   const pages = (
     await Promise.all(
       wanted.map(async (l) => {
@@ -231,7 +234,7 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
   ).filter(Boolean) as Scraped["pages"];
 
   const { phones, faxes } = numbersIn(allHtml);
-  const emails = [...new Set(emailsIn(allHtml))].slice(0, 3);
+  const emails = [...new Set(emailsIn(allHtml.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/gi, " ")))].slice(0, 3);
 
   return {
     url: base,
@@ -239,7 +242,7 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
     description,
     logo,
     images: images.slice(0, 40),
-    nav: navLinks.map((l) => l.text).slice(0, 10),
+    nav: navLinks.map((l) => l.text).filter((x) => x.length < 40).slice(0, 10),
     text,
     pages,
     phones: phones.slice(0, 3),
