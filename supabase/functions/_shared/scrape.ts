@@ -91,6 +91,27 @@ export function numbersIn(html: string): { phones: string[]; faxes: string[] } {
   for (const d of faxes.keys()) phones.delete(d);
   return { phones: [...phones.values()], faxes: [...faxes.values()] };
 }
+async function cssPictures(html: string, base: string): Promise<string[]> {
+  const css = async (u: string) => {
+    try {
+      const r = await fetch(u, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(8000) });
+      return r.ok ? (await r.text()).slice(0, 200_000) : "";
+    } catch {
+      return "";
+    }
+  };
+  const host = new URL(base).hostname.replace(/^www\./, "");
+  const own = (u: string) => /^https?:/.test(u) && new URL(u).hostname.replace(/^www\./, "") === host;
+  const imports = (t: string, at: string) => [...t.matchAll(/@import\s+(?:url\()?\s*["']?([^"')\s;]+)/gi)].map((m) => abs(m[1], at)).filter(own);
+  const linked = [...html.matchAll(/<link\b[^>]*>/gi)].filter((m) => /stylesheet/i.test(m[0])).map((m) => abs(m[0].match(/href=["']?([^"'\s>]+)/i)?.[1] || "", base)).filter(own);
+  const first = [...new Set([...linked, ...imports(html, base)])].slice(0, 5);
+  const sheets = await Promise.all(first.map(async (u) => ({ u, t: await css(u) })));
+  const second = [...new Set(sheets.flatMap((x) => imports(x.t, x.u)))].filter((u) => !first.includes(u)).slice(0, 4);
+  sheets.push(...(await Promise.all(second.map(async (u) => ({ u, t: await css(u) })))));
+  const found = [{ u: base, t: html }, ...sheets].flatMap((x) => [...x.t.matchAll(/url\(\s*["']?([^"')]+?\.(?:jpe?g|png|webp|gif)(?:\?[^"')]*)?)["']?\s*\)/gi)].map((m) => abs(m[1], x.u))).filter(own);
+  const rank = (u: string) => (/logo/i.test(u) ? 0 : /header|banner|masthead|title/i.test(u) ? 1 : 2);
+  return [...new Set(found)].filter((u) => !/(bullet|arrow|button|btn|sprite|shadow|corner|gradient|icon|pattern|tile|spacer)/i.test(u)).sort((x, y) => rank(x) - rank(y)).slice(0, 6);
+}
 const emailsIn = (html: string) => [...html.matchAll(/[\w.+-]+@[\w-]+\.[\w.]{2,}/g)].map((m) => m[0].replace(/\.$/, "")).filter((e) => !/\.(png|jpe?g|webp|gif)$/i.test(e) && !/sentry|wixpress|example|domain\.com/i.test(e));
 
 export async function scrape(siteUrl: string): Promise<Scraped> {
@@ -136,6 +157,12 @@ export async function scrape(siteUrl: string): Promise<Scraped> {
   if (!logo) {
     const headerImg = doc.querySelector("header img, .header img, nav img");
     if (headerImg) logo = bestSrc(headerImg as Element, base);
+  }
+
+  // Old sites often draw the logo and header pictures as CSS backgrounds.
+  for (const u of await cssPictures(raw, base)) {
+    if (!logo && /logo/i.test(u) && !PARTNER.test(u)) logo = u;
+    addImg(u, /logo|header|banner|masthead|title/i.test(u) ? "header picture from the stylesheet, may be the logo" : "background from the stylesheet");
   }
 
   const navLinks: { text: string; href: string }[] = [];

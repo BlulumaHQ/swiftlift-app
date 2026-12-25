@@ -191,7 +191,8 @@ async function brief(id: string) {
   const size = (i: Any) => (i.w ? `${i.w}x${i.h}px${i.w < 900 ? ", too small for a hero" : ""}` : "size unknown");
   const old = await screens("THEIR WEBSITE TODAY", p.source_url, "desktop", 4);
   const content: Block[] = [...old];
-  images.filter((i) => usable(i.src)).slice(0, 14).forEach((i) => content.push(txt(`IMAGE ${i.src} [${size(i)}] (alt: ${i.alt || "none"})`), imgUrl(i.src)));
+  const lead = (i: Any) => (/may be the logo/.test(i.alt || "") ? 0 : 1);
+  [...images].sort((a, b) => lead(a) - lead(b)).filter((i) => usable(i.src)).slice(0, 16).forEach((i) => content.push(txt(`IMAGE ${i.src} [${size(i)}] (alt: ${i.alt || "none"})`), imgUrl(i.src)));
   content.push(txt(`BUSINESS: ${p.business_name}
 SITE: ${s.url}
 TITLE: ${s.title}
