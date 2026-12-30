@@ -26,9 +26,8 @@ serve(async (req) => {
     // Price mappings
     // One-time add-ons — SWIFTLIFT DESIGN live Stripe prices
     const ADDON_PRICES: Record<string, string> = {
-      performance: "price_1TJuONAAeDDkmZmNuOtNHNsv", // Performance Optimization $99
+      performance: "price_1UdcgJAAeDDkmZmNuW5UQ3H6", // Performance Optimization $150
       seo: "price_1TJuNqAAeDDkmZmNmoPuXUf3", // Onsite SEO Optimization $99
-      social: "price_1UaZrGAAeDDkmZmNmr0a98OK", // Social Media Launch Kit $299
       brand: "price_1TJuPhAAeDDkmZmNfSmgb5O1", // Brand Identity Package $299
     };
 

@@ -4,7 +4,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { PRICING, formatPrice, STRIPE_LINKS } from "@/lib/pricing";
-import { Check, Shield, Palette, Search, Zap, Share2, Lock, ChevronDown, User, Building2, Mail, AlertCircle } from "lucide-react";
+import { Check, Shield, Palette, Search, Zap, Lock, ChevronDown, User, Building2, Mail, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 type HostingPlan = "" | "free" | "monthly" | "yearly";
@@ -51,25 +51,9 @@ const ADDONS: Addon[] = [
     icon: Search,
   },
   {
-    id: "social",
+    id: "brand",
     name: PRICING.addons[2].name,
     price: PRICING.addons[2].price,
-    outcome: "Get ready-to-use social visuals and launch content to promote your new website.",
-    why: "Consistency builds recognition and authority.",
-    included: [
-      "Profile image formatting (up to 3 platforms)",
-      "3 cover/banner designs",
-      "3 launch post templates",
-      "1 reusable branded post template",
-      "5 highlight icons",
-    ],
-    badge: "Perfect for Launch Week",
-    icon: Share2,
-  },
-  {
-    id: "brand",
-    name: PRICING.addons[3].name,
-    price: PRICING.addons[3].price,
     outcome: "Build a stronger first impression with a cleaner and more professional brand identity.",
     why: "A consistent brand increases customer confidence and conversion.",
     included: [

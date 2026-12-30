@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { PRICING, formatPrice, STRIPE_LINKS } from "@/lib/pricing";
 import {
-  Check, Zap, Search, Palette, Share2, Shield, Target,
+  Check, Zap, Search, Palette, Shield, Target,
   Rocket, Star, MessageCircle, Package
 } from "lucide-react";
 
@@ -62,23 +62,11 @@ const upgrades: Addon[] = [
     },
   },
   {
-    icon: Share2,
-    title: { en: "Social Media Launch Kit", zh: "社交媒體啟動套件" },
-    desc: { en: "Launch your new website with professional social content ready to post.", zh: "用專業的社交內容發布您的新網站。" },
-    why: { en: "A coordinated launch across platforms multiplies your website's impact.", zh: "跨平台的協調發布會成倍增加您網站的影響力。" },
-    price: formatPrice(PRICING.addons[2].price),
-    features: {
-      en: ["Profile image formatting (up to 3 platforms)", "3 cover/banner designs", "3 launch post templates", "1 reusable branded template", "5 highlight icons"],
-      zh: ["個人資料圖片格式化（最多3個平台）", "3個封面/橫幅設計", "3個發布帖子模板", "1個可重複使用的品牌模板", "5個亮點圖標"],
-    },
-    badge: "Perfect for Launch Week",
-  },
-  {
     icon: Palette,
     title: { en: "Brand Identity Package", zh: "品牌形象套餐" },
     desc: { en: "Build a stronger first impression with a refined brand identity system.", zh: "通過精緻的品牌識別系統建立更強的第一印象。" },
     why: { en: "A consistent brand builds customer confidence and increases conversion across every touchpoint.", zh: "一致的品牌建立客戶信心，並在每個接觸點提高轉化率。" },
-    price: formatPrice(PRICING.addons[3].price),
+    price: formatPrice(PRICING.addons[2].price),
     features: {
       en: ["Logo refinement system", "Color palette definition", "Typography hierarchy", "Brand usage guide (PDF)"],
       zh: ["標誌優化系統", "色彩調色板定義", "排版層次結構", "品牌使用指南（PDF）"],

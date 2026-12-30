@@ -2,7 +2,7 @@
 // Prices follow Stripe (Stripe is the source of truth — change Stripe first):
 //   Version A Launch Ready $299 · Version B Sales Focused $499 · each includes 2 rounds of revisions
 //   Extra revision round $45 · Hosting free, or Managed $15/mo · $135/yr
-//   Onsite SEO $99 · Performance Optimization $99
+//   Onsite SEO $99 · Performance Optimization $150
 export const PRICE = { A: 299, B: 499, extraRound: 45, includedRounds: 2 } as const;
 
 export const SITE = "https://swiftlift.app";
@@ -499,7 +499,7 @@ export function render(key: TemplateKey, d: TemplateData): RenderedEmail {
             h2("Want more customers from it?") +
             ul([
               `<b>Onsite SEO Optimization — $99</b>: help Google understand and rank your pages.`,
-              `<b>Performance Optimization — $99</b>: make it load even faster.`,
+              `<b>Performance Optimization — $150</b>: make it load even faster.`,
               `<b>Managed Hosting — $15/month or $135/year</b>: we handle updates for you.`,
             ]) +
             p(`Interested in any of these? Just reply.`) +

@@ -75,12 +75,6 @@ export const PRICING = {
       type: "one_time",
     },
     {
-      key: "social-media-launch-kit",
-      name: "Social Media Launch Kit",
-      price: 299,
-      type: "one_time",
-    },
-    {
       key: "brand-identity-package",
       name: "Brand Identity Package",
       price: 299,
@@ -263,9 +257,8 @@ export const STRIPE_LINKS: Record<string, string> = {
 
   // Add-ons
   "additional-page": "https://buy.stripe.com/7sY3cuepe6zPe1S1nvfw40Z",
-  "performance-optimization": "https://buy.stripe.com/9B67sK94U0bre1S9U1fw40I",
+  "performance-optimization": "https://buy.stripe.com/28E3cu3KA0br7Du7LTfw415",
   "seo-optimization": "https://buy.stripe.com/9B6cN494UcYd7Dufelfw40J",
-  "social-media-launch-kit": "https://buy.stripe.com/fZuaEW6WM1fv4rid6dfw40W",
   "brand-identity-package": "https://buy.stripe.com/fZu14m80Qf6l4rieahfw40H",
 
   // Features
