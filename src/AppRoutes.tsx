@@ -24,6 +24,7 @@ import Preview from "./pages/Preview";
 import AdminSend from "./pages/AdminSend";
 import ClientUpgrades from "./pages/ClientUpgrades";
 import IndustryPage from "./pages/IndustryPage";
+import Insights from "./pages/Insights";
 
 /** Every page route. Shared by the app and the build-time pre-render (src/prerender.tsx). */
 const AppRoutes = () => (
@@ -54,6 +55,8 @@ const AppRoutes = () => (
     <Route path="/admin/send" element={<AdminSend />} />
     <Route path="/client-upgrades" element={<ClientUpgrades />} />
     <Route path="/website-redesign/:slug" element={<IndustryPage />} />
+    <Route path="/insights" element={<Insights />} />
+    <Route path="/insights/:slug" element={<Insights />} />
     <Route path="*" element={<NotFound />} />
   </Routes>
 );

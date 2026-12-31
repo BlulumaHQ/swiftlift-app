@@ -11,6 +11,7 @@ import { createServer, type Plugin, type ResolvedConfig } from "vite";
 import { cleanHtml } from "./cleanHtml";
 import { SEO_ROUTES, SITE } from "../src/lib/seoRoutes";
 import { INDUSTRY_PAGES } from "../src/lib/industryContent";
+import { insights } from "../src/lib/insights";
 import { ALL_FAQS, HOME_FAQS } from "../src/lib/faqContent";
 
 const esc = (s: string) =>
@@ -158,6 +159,20 @@ export default function prerenderPlugin(): Plugin {
                 name: f.q.en,
                 acceptedAnswer: { "@type": "Answer", text: f.a.en },
               })),
+            });
+          }
+          const post = insights.find((a) => route === `/insights/${a.slug}`);
+          if (post) {
+            const image = `${SITE}${post.cover.src}`;
+            html = setTag(html, /<meta property="og:image"[^>]*>/, `<meta property="og:image" content="${image}" />`);
+            html = setTag(html, /<meta name="twitter:image"[^>]*>/, `<meta name="twitter:image" content="${image}" />`);
+            html = setTag(html, /<meta property="og:image:width"[^>]*>/, `<meta property="og:image:width" content="${post.cover.w}" />`);
+            html = setTag(html, /<meta property="og:image:height"[^>]*>/, `<meta property="og:image:height" content="${post.cover.h}" />`);
+            html = setTag(html, /<meta property="og:image:alt"[^>]*>/, `<meta property="og:image:alt" content="${esc(post.cover.alt)}" />`);
+            html = setTag(html, /<meta property="og:type"[^>]*>/, `<meta property="og:type" content="article" />`);
+            graph.push({
+              "@type": "BlogPosting", headline: post.title, description: post.description, image, datePublished: post.date, dateModified: post.date,
+              mainEntityOfPage: url, author: { "@id": `${SITE}/#organization` }, publisher: { "@id": `${SITE}/#organization` },
             });
           }
           graph.push({

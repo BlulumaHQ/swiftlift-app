@@ -66,6 +66,7 @@ const Footer = () => {
         <h4 className={headCls}>{lang === "en" ? "Resources" : "資源"}</h4>
         <div className="flex flex-col gap-2">
           <Link to="/faq" className={linkCls}>{lang === "en" ? "FAQ" : "常見問題"}</Link>
+          <Link to="/insights" className={linkCls}>{lang === "en" ? "Insights" : "文章"}</Link>
           <Link to="/features" className={linkCls}>{lang === "en" ? "Add Features" : "追加功能"}</Link>
           <Link to="/hosting-guide" className={linkCls}>{lang === "en" ? "Hosting Guide" : "託管指南"}</Link>
           <Link to="/support" className={linkCls}>{lang === "en" ? "Support" : "聯繫客服"}</Link>

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
 import { INDUSTRY_PAGES } from "../src/lib/industryContent";
+import { insights } from "../src/lib/insights";
 
 const SITE = "https://swiftlift.app";
 export const SITEMAP_ROUTES: { path: string; priority: number; changefreq: string }[] = [
@@ -15,6 +16,8 @@ export const SITEMAP_ROUTES: { path: string; priority: number; changefreq: strin
   { path: "/hosting-guide", priority: 0.6, changefreq: "monthly" },
   { path: "/work-with-us", priority: 0.6, changefreq: "monthly" },
   ...INDUSTRY_PAGES.map((p) => ({ path: `/website-redesign/${p.slug}`, priority: 0.8, changefreq: "monthly" })),
+  { path: "/insights", priority: 0.6, changefreq: "monthly" },
+  ...insights.map((a) => ({ path: `/insights/${a.slug}`, priority: 0.7, changefreq: "monthly" })),
   { path: "/privacy", priority: 0.3, changefreq: "yearly" },
   { path: "/terms", priority: 0.3, changefreq: "yearly" },
 ];
@@ -39,7 +42,7 @@ export default function sitemapPlugin(): Plugin {
           ? portfolioShots
           : p === "/about"
             ? [`${SITE}/images/sony-lin-swiftlift-lead-designer.webp`]
-            : [];
+            : insights.filter((a) => p === `/insights/${a.slug}`).map((a) => `${SITE}${a.cover.src}`);
       const urls = SITEMAP_ROUTES.map((r) =>
         [
           "  <url>",

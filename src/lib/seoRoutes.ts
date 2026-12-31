@@ -2,6 +2,7 @@
 // Used at build time by scripts/prerenderPlugin.ts (static HTML per route) and
 // at runtime by the pages themselves, so both stay in sync. No "@/..." imports.
 import { INDUSTRY_PAGES } from "./industryContent";
+import { INSIGHTS_META, insights } from "./insights";
 
 export const SITE = "https://swiftlift.app";
 
@@ -49,6 +50,8 @@ export const SEO_ROUTES: Record<string, { title: string; description: string }> 
     title: "Terms of Service | SwiftLift",
     description: "The terms that apply to SwiftLift website redesign and hosting services.",
   },
+  "/insights": INSIGHTS_META,
+  ...Object.fromEntries(insights.map((a) => [`/insights/${a.slug}`, { title: a.seoTitle, description: a.description }])),
   ...Object.fromEntries(
     INDUSTRY_PAGES.map((p) => [`/website-redesign/${p.slug}`, { title: p.title, description: p.description }]),
   ),

@@ -31,6 +31,7 @@ Who it is for: small businesses that already have a website and want it to look 
 - [FAQ](https://swiftlift.app/faq): pricing, timeline, revisions, hosting, domains, email, ownership and SEO.
 - [Hosting Guide](https://swiftlift.app/hosting-guide): free hosting and the Care Plan.
 - [Features & Add-ons](https://swiftlift.app/features): what is included and optional upgrades.
+- [Insights](https://swiftlift.app/insights): website rebuilds explained section by section, e.g. [a dog grooming website before and after](https://swiftlift.app/insights/dog-grooming-website-before-after).
 - [About](https://swiftlift.app/about): who runs SwiftLift and how it works.
 
 ## Industry pages
