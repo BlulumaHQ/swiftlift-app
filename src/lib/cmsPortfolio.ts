@@ -29,7 +29,7 @@ export type PortfolioItem = {
 
 export type StudyVersion = { label: string; url: string | null; image: string | null; chosen: boolean };
 export type Study = { key: string; title: string; category: string | null; featured: boolean; versions: StudyVersion[] };
-const STAGING = [".netlify.app", ".workers.dev", ".pages.dev", ".lovable.app", ".bluluma.com"];
+const STAGING = [".netlify.app", ".designpreview.dev", ".workers.dev", ".pages.dev", ".lovable.app", ".bluluma.com"];
 // Version the client picked, for pairs where neither (or both) versions sit on a real domain yet.
 const CLIENT_CHOSE: Record<string, string> = {
   "Mutt Puddles Dog Wash": "A",

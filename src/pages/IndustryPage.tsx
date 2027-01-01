@@ -70,8 +70,8 @@ const CASES: Record<CaseKey, CaseData> = {
     summary: "Contractor website redesign with clearer service hierarchy and stronger lead intent.",
     imageA: phoenixA,
     imageB: phoenixB,
-    previewA: "https://phoenixremodel-a.netlify.app/",
-    previewB: "https://phoenixremodel-b.netlify.app/",
+    previewA: "https://phoenixremodel-a.designpreview.dev/",
+    previewB: "https://phoenixremodel-b.designpreview.dev/",
   },
   architect57: {
     company: "Architect57",
@@ -80,8 +80,8 @@ const CASES: Record<CaseKey, CaseData> = {
     before: architect57Before,
     imageA: architect57A,
     imageB: architect57B,
-    previewA: "https://architect57-a.netlify.app/",
-    previewB: "https://architect57-b.netlify.app/",
+    previewA: "https://architect57-a.designpreview.dev/",
+    previewB: "https://architect57-b.designpreview.dev/",
     testimonial: {
       quote:
         "The preview process made it very easy to compare two different directions side by side. Version B gave us a stronger overall presentation and a more compelling first impression.",
@@ -95,8 +95,8 @@ const CASES: Record<CaseKey, CaseData> = {
     before: genesBefore,
     imageA: genesA,
     imageB: genesB,
-    previewA: "https://genessausage-a.netlify.app/",
-    previewB: "https://genessausage-b.netlify.app/",
+    previewA: "https://genessausage-a.designpreview.dev/",
+    previewB: "https://genessausage-b.designpreview.dev/",
     testimonial: {
       quote:
         "SwiftLift gave us two real website versions to compare, which made the decision process much easier. The new design feels much more polished, organized, and professional.",
@@ -109,8 +109,8 @@ const CASES: Record<CaseKey, CaseData> = {
     summary: "Franchise-style beverage website with stronger menu visibility and cleaner brand execution.",
     imageA: presoteaA,
     imageB: presoteaB,
-    previewA: "https://presotea.bluluma.com/",
-    previewB: "https://presotea-b.netlify.app/",
+    previewA: "https://presotea-a.designpreview.dev/",
+    previewB: "https://presotea-b.designpreview.dev/",
   },
   studio21: {
     company: "Studio 27 Salon & Spa (concept)",
@@ -136,8 +136,8 @@ const CASES: Record<CaseKey, CaseData> = {
     summary: "Luxury real estate presentation with a more polished, property-first experience.",
     imageA: oneParkA,
     imageB: oneParkB,
-    previewA: "https://one-park-home.bluluma.com/",
-    previewB: "https://oneparkhome-b.netlify.app/",
+    previewA: "https://oneparkhome-a.designpreview.dev/",
+    previewB: "https://oneparkhome-b.designpreview.dev/",
   },
   artsAutomotive: {
     company: "Art's Automotive",
@@ -146,8 +146,8 @@ const CASES: Record<CaseKey, CaseData> = {
     before: artsBefore,
     imageA: artsA,
     imageB: artsB,
-    previewA: "https://artsautomotive-a.netlify.app/",
-    previewB: "https://artsautomotive-b.netlify.app/",
+    previewA: "https://artsautomotive-a.designpreview.dev/",
+    previewB: "https://artsautomotive-b.designpreview.dev/",
     testimonial: {
       quote:
         "SwiftLift helped us compare two different website directions before making a decision. The updated version feels much more professional, easier to navigate, and better structured for customers who need information fast.",

@@ -16,7 +16,7 @@ describe("CMS portfolio rules", () => {
     expect(singles).toHaveLength(0);
   });
   it("marks only the sole real-domain version as chosen", () => {
-    for (const domain of [".netlify.app", ".workers.dev", ".pages.dev", ".lovable.app", ".bluluma.com"]) {
+    for (const domain of [".netlify.app", ".designpreview.dev", ".workers.dev", ".pages.dev", ".lovable.app", ".bluluma.com"]) {
       const { studies } = buildPortfolio([row("A", { live_url: "https://business.com" }), row("B", { live_url: `https://preview${domain}` })]);
       expect(studies[0].versions.map((v) => v.chosen)).toEqual([true, false]);
     }
