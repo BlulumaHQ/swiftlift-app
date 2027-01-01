@@ -2,6 +2,7 @@
 
 新的放最上面。格式：`- YYYY-MM-DD：決定內容（為什麼）`。資料來源：roadmap.md、AGENTS.md 與 git commit 訊息。
 
+- 2027-01-01：preview-desk 收 `business`（客人沒給店名時，Claude 從客人網站取真名存進 projects），email 主旨不再寫 your business（SwiftSite 表單只收網址和 email；改走月費 Claude 後沒人寫入店名）
 - 2027-01-01：SwiftLift 和 SwiftSite 的真客人 preview 全部改走月費 Claude（app_config `desk_emails` = `*`），目標 30 分鐘內寄出。12 分鐘沒開工或 40 分鐘沒做完，就關單並通知 Sony，不改用 API。退回舊做法：把 `desk_emails` 改回 `sony@bluluma.com`。Sony 決定（「全部走月費的 Claude」）。
 - 2027-01-01｜上線檢查有紅燈就不上線：main 檢查過才推到 release 分支，Cloudflare 從 release 部署（已有 live/auto-preview 分支，不能再開 live）｜12 月 18 次紅燈有 16 次已上線｜Claude 提出，Sony 同意先修漏洞
 - 2026-12-31：新增 /insights 文章區（只有英文）和第一篇狗美容前後對照；店家是虛構示範，文中有註明；入口在頁尾。Sony 通過內容和配圖後同意發佈。

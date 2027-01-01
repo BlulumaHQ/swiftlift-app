@@ -8,6 +8,7 @@
 //   files  {secret, urls}               → pictures as base64 (the Claude workspace cannot reach our storage directly)
 //   shot   {secret, projectId, v}       → real screenshots of the stored page, desktop and phone
 //   page   {secret, projectId, v, commit}      → stores pages/<projectId>/<v>.html from that commit
+//   Any call with the secret may carry {business}: the client's real name (the SwiftSite form never asks), kept only when we have none.
 //   done   {secret, projectId, v, pass, notes} → verdict; when every version has one, auto-preview "finish" emails or tells Sony
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { liveImages, scrape } from "../_shared/scrape.ts";
@@ -144,6 +145,9 @@ Deno.serve(async (req) => {
     }
     const secret = await cfg("ingest_secret");
     if (!secret || b.secret !== secret) return json({ error: "unauthorized" }, 401);
+    // Without this the emails say "your business". A name the lead gave us always wins.
+    const business = typeof b.business === "string" ? b.business.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    if (business && UUID.test(id)) await db.from("projects").update({ business_name: business }).eq("id", id).is("business_name", null);
     if (b.action === "sweep") return json({ ok: true, closed: await sweep() });
     if (b.action === "open") {
       EdgeRuntime.waitUntil(open(id).catch(async (e) => { console.error("[desk] open", e); await put(id, "A", { siteError: String(e?.message || e).slice(0, 300) }); }));

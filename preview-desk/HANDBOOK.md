@@ -9,7 +9,7 @@ Every call to the backend is SQL on Supabase project `czdbnlewbbwbtgjjwute` with
     select net.http_post(url:='https://czdbnlewbbwbtgjjwute.supabase.co/functions/v1/<FUNCTION>', headers:='{"content-type":"application/json"}'::jsonb, timeout_milliseconds:=150000, body:=jsonb_build_object('secret',(select value from app_config where key='ingest_secret'),'action','<ACTION>','projectId','<ID>', ...)) id;
     select status_code, content from net._http_response where id=<id>;   -- the answer, some seconds later
 
-- `preview-desk`: `mark` {step}, `files` {urls}, `shot` {v}, `page` {v, commit}, `done` {v, pass, why, notes}
+- `preview-desk`: `mark` {step}, `files` {urls}, `shot` {v}, `page` {v, commit, business}, `done` {v, pass, why, notes, business}
 - `preview-lab`: `photo` {path, prompt, from, size} makes one picture (no answer needed; it appears in storage after 20 to 60 seconds: `select name from storage.objects where bucket_id='preview-assets' and name like 'made/<ID>/%'`)
 - Pictures: this workspace cannot reach the storage. Ask `files` for up to 6 at a time, read the answer with `execute_sql` and `_save_result_to_file: true`, run `python3 -I preview-desk/unpack.py <saved file>`: the pictures land in `/home/claude/desk/img/` and one contact sheet in `/home/claude/desk/sheet.jpg`; look at that sheet with Read.
 - Facts and quotes come only from the stored site text (`qc->'site'`), copied word for word for quotes. `page` refuses a page with a quote that is not there. Check who said it and about what.
@@ -17,7 +17,7 @@ Every call to the backend is SQL on Supabase project `czdbnlewbbwbtgjjwute` with
 
 ## 1. Start (first 2 minutes)
 1. `mark` "Claude awake". Clone `https://github.com/BlulumaHQ/swiftlift-app` (if it is not already in the workspace), branch `claude/preview-pages` for the pages (create it from main when it does not exist).
-2. `select business_name, client_name, source_url, brand, auto_status from projects where id='<ID>'`. Stop if auto_status is not `building`.
+2. `select business_name, client_name, source_url, brand, auto_status from projects where id='<ID>'`. Stop if auto_status is not `building`. If `business_name` is empty, take the client's real name from their site (normal capitals, no slogan or city) and send it as `business` with every `page` and `done` call: the email subject uses it.
 3. `select qc->'site' site, qc->'old' old, qc->'oldPhone' old_phone, qc->'siteError' err from auto_previews where project_id='<ID>' and version='A'` (save to file). If it is still empty wait 15 seconds and ask again, up to 3 minutes. With `siteError`, or under 200 characters of text: `done` with pass false and the reason, and stop.
 4. Look at the old site's screenshots, the logo and the 12 largest pictures.
    **Logo missing but visible in the screenshot** (it is part of a background picture): cut it out of the screenshot with Pillow, commit it as `pages/<ID>/logo.png`, and use its raw.githubusercontent.com address with the commit id.
