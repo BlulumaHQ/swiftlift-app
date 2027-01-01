@@ -163,6 +163,9 @@ export function HeroStage({
   const bar = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const first = useRef(true);
+  // The parent builds `slides` again on every render; reading it from a ref keeps a re-render from replaying the entrance.
+  const slidesRef = useRef(slides);
+  slidesRef.current = slides;
 
   const go = useCallback((n: number) => setCur(((n % slides.length) + slides.length) % slides.length), [slides.length]);
 
@@ -171,8 +174,9 @@ export function HeroStage({
     gsap.registerPlugin(SplitText);
     const el = layers.current[cur], tx = texts.current[cur];
     if (!el || !tx) return;
-    const s = slides[cur];
+    const s = slidesRef.current[cur];
     if (!s) return;
+    const opening = first.current; // first screen: headline and button are readable at once, no entrance
     const still = reduceMotion();
     const ctx = gsap.context(() => {
       layers.current.forEach((l, i) => l && gsap.set(l, { zIndex: i === cur ? 2 : 1 }));
@@ -202,7 +206,7 @@ export function HeroStage({
       // text entrance
       const title = tx.querySelector("[data-hero-title]");
       const rest = tx.querySelectorAll("[data-hero-in]");
-      if (title) {
+      if (title && !opening) {
         const type = s.textFx === "chars" ? "chars,words" : s.textFx === "lines" ? "lines" : "words";
         const split = SplitText.create(title, s.textFx === "lines" ? { type, mask: "lines" } : { type });
         const parts = s.textFx === "chars" ? split.chars : s.textFx === "lines" ? split.lines : split.words;
@@ -211,9 +215,9 @@ export function HeroStage({
           : s.textFx === "lines" ? { yPercent: 105 }
           : s.textFx === "blur" ? { autoAlpha: 0, filter: "blur(14px)", y: 10 }
           : { autoAlpha: 0, y: 28 };
-        tl.from(parts, { ...from, duration: 0.9, ease: "expo.out", stagger: s.textFx === "chars" ? 0.025 : 0.07 }, first.current ? 0.15 : "-=0.45");
+        tl.from(parts, { ...from, duration: 0.9, ease: "expo.out", stagger: s.textFx === "chars" ? 0.025 : 0.07 }, "-=0.45");
       }
-      if (rest.length) tl.from(rest, { autoAlpha: 0, y: 18, duration: 0.7, ease: "power3.out", stagger: 0.1 }, "-=0.5");
+      if (rest.length && !opening) tl.from(rest, { autoAlpha: 0, y: 18, duration: 0.7, ease: "power3.out", stagger: 0.1 }, "-=0.5");
     }, root);
     first.current = false;
     // progress bar + autoplay
@@ -222,7 +226,7 @@ export function HeroStage({
       timer.current = setTimeout(() => go(cur + 1), intervalMs);
     }
     return () => { if (timer.current) clearTimeout(timer.current); ctx.revert(); };
-  }, [cur, slides, intervalMs, go]);
+  }, [cur, intervalMs, go]);
 
   // gentle mouse parallax on the text layer (desktop only)
   useEffect(() => {

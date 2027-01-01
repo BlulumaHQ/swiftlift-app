@@ -51,6 +51,19 @@ async function holdPage(request, leadId, sig) {
   return page(out.already ? "<p>這筆之前已經處理過了。</p>" : "<p>好，已寄確認信給對方，preview 開始做了。</p>");
 }
 
+
+/** Basic security headers on every response. Only our own pages may put this site in a frame. */
+const SECURITY = {
+  "Strict-Transport-Security": "max-age=31536000",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Content-Security-Policy": "frame-ancestors 'self'",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+/** App pages without their own HTML file (src/AppRoutes.tsx). Anything else is a real 404. */
+const CLIENT_ROUTE = /^\/(deployment|custom-brief|revision-request|addons|support|payment-success|pay-build|revision-payment|start|go-live|review|preview|p|admin\/send|client-upgrades)(\/|$)/;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -70,12 +83,15 @@ export default {
     const hold = url.pathname.match(/^\/hold\/([0-9a-f-]{36})\/([0-9a-f]{64})\/?$/i);
     if (hold) return holdPage(request, hold[1], hold[2].toLowerCase());
 
-    const response = await env.ASSETS.fetch(request);
-    // Clients' private preview pages stay out of search, like platform hosts.
-    if (!PLATFORM_HOST.test(host) && !/^\/(p|preview)(\/|$)/i.test(url.pathname)) return response;
-    if (!(response.headers.get("content-type") || "").includes("text/html")) return response;
+    let response = await env.ASSETS.fetch(request);
+    if (response.status === 404 && (request.method === "GET" || request.method === "HEAD") && !/\.[a-z0-9]+$/i.test(url.pathname)) {
+      const shell = await env.ASSETS.fetch(new Request(new URL("/", url), request));
+      response = new Response(shell.body, { status: CLIENT_ROUTE.test(url.pathname) ? 200 : 404, headers: shell.headers });
+    }
     const headers = new Headers(response.headers);
-    headers.set("X-Robots-Tag", "noindex, nofollow");
+    for (const [k, v] of Object.entries(SECURITY)) headers.set(k, v);
+    // Clients' private preview pages stay out of search, like platform hosts.
+    if (PLATFORM_HOST.test(host) || /^\/(p|preview)(\/|$)/i.test(url.pathname)) headers.set("X-Robots-Tag", "noindex, nofollow");
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   },
 };
