@@ -90,3 +90,6 @@ jobs:
       - name: Mark the run as blocked
         if: steps.gate.outputs.released == 'false'
         run: echo '::error::有紅燈，這一版沒有上線' && exit 1
+      - name: Mark the run as failed when the release never reached the live site
+        if: steps.gate.outputs.released == 'true' && steps.live.outputs.went_live == 'false'
+        run: echo '::error::檢查通過，但 Cloudflare 沒有上線（多半是建置失敗），正式網站還是上一版' && exit 1
