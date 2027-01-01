@@ -405,7 +405,7 @@ async function actionStart(b: Record<string, any>) {
   await db.from("auto_previews").upsert(versions.map((v) => ({ project_id: project!.id, version: v, status: "queued", html: null, qc: null, error: null })), { onConflict: "project_id,version" });
   // Orders on the desk list are made by Claude on Sony's subscription, woken by n8n (preview-desk). Everyone else stays on the API engine below.
   const desk = ((await config("desk_emails")) || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
-  if (desk.includes(email)) {
+  if (desk.includes("*") || desk.includes(email)) { // "*" = every order (Sony 2027-01-01)
     await db.from("auto_previews").update({ status: "building", started_at: new Date().toISOString(), qc: { desk: new Date().toISOString() } }).eq("project_id", project.id);
     const r = await fetch(`${SUPABASE_URL}/functions/v1/preview-desk`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "open", secret: b.secret, projectId: project.id }) });
     await r.body?.cancel();

@@ -1,8 +1,9 @@
 // Preview desk — the counter between a lead and Claude working on Sony's own subscription (no model API).
-// auto-preview "start" sends a lead here when its email is on app_config desk_emails (test orders only, for now).
+// auto-preview "start" sends a lead here when its email is on app_config desk_emails; "*" there means every order (Sony 2027-01-01).
 //   open   {secret, projectId}          → collects the client's site, pictures and screenshots, and tells n8n
 //   claim  {projectId}                  → n8n asks "may I wake Claude for this one?"; yes once per order, within 15 minutes
 //   check  {projectId}                  → n8n, 40 minutes later: anything unfinished is closed and Sony is told
+//   sweep  {secret}                     → pg_cron, every 5 minutes: orders Claude never picked up, or never finished, are closed and Sony is told
 //   mark   {secret, projectId, step}    → stopwatch
 //   files  {secret, urls}               → pictures as base64 (the Claude workspace cannot reach our storage directly)
 //   shot   {secret, projectId, v}       → real screenshots of the stored page, desktop and phone
@@ -75,11 +76,30 @@ async function open(id: string) {
   await mark(id, "client site collected");
 }
 
-async function check(id: string) {
+async function check(id: string, why = "Claude did not finish in time") {
   const { data: p } = await db.from("projects").select("auto_status").eq("id", id).maybeSingle();
   if (p?.auto_status !== "building") return;
-  await db.from("auto_previews").update({ status: "failed", error: "Claude did not finish in time", finished_at: now() }).eq("project_id", id).in("status", ["queued", "building"]);
+  await db.from("auto_previews").update({ status: "failed", error: why, finished_at: now() }).eq("project_id", id).in("status", ["queued", "building"]);
   await post("auto-preview", { action: "finish", projectId: id });
+}
+
+// n8n can be down and the subscription can be out of credit; without this nobody would notice a waiting customer.
+const WAKE_MINUTES = 12, FINISH_MINUTES = 40;
+export function late(qc: Any, at = Date.now()): string | null {
+  if (!qc?.desk) return null;
+  const minutes = (at - Date.parse(qc.desk)) / 60e3;
+  const awake = (qc.marks || []).some((m: [string, string]) => m[0] === "Claude awake");
+  if (!awake && minutes >= WAKE_MINUTES) return `Claude did not start within ${WAKE_MINUTES} minutes (credit used up, or n8n down)`;
+  return minutes >= FINISH_MINUTES ? "Claude did not finish in time" : null;
+}
+async function sweep() {
+  const { data } = await db.from("projects").select("id").eq("auto_status", "building").gte("auto_started_at", new Date(Date.now() - 24 * 3600e3).toISOString());
+  const closed: string[] = [];
+  for (const p of data || []) {
+    const why = late((await row(p.id))?.qc);
+    if (why) await check(p.id, why), closed.push(p.id);
+  }
+  return closed;
 }
 
 async function files(urls: string[]) {
@@ -107,7 +127,7 @@ Deno.serve(async (req) => {
   const b = await req.json().catch(() => ({})) as Any;
   const id = String(b.projectId || "").toLowerCase(), v = b.v === "B" ? "B" : "A";
   try {
-    if (b.action !== "files" && !UUID.test(id)) return json({ error: "projectId" }, 400);
+    if (!["files", "sweep"].includes(b.action) && !UUID.test(id)) return json({ error: "projectId" }, 400);
     if (b.action === "claim") {
       const r = await row(id);
       if (!r?.qc?.desk || r.qc.claimed || Date.now() - Date.parse(r.qc.desk) > 15 * 60e3) return json({ go: false });
@@ -124,6 +144,7 @@ Deno.serve(async (req) => {
     }
     const secret = await cfg("ingest_secret");
     if (!secret || b.secret !== secret) return json({ error: "unauthorized" }, 401);
+    if (b.action === "sweep") return json({ ok: true, closed: await sweep() });
     if (b.action === "open") {
       EdgeRuntime.waitUntil(open(id).catch(async (e) => { console.error("[desk] open", e); await put(id, "A", { siteError: String(e?.message || e).slice(0, 300) }); }));
       return json({ ok: true });
