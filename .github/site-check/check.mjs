@@ -1,5 +1,5 @@
 // Site check: no AI, no keys. Usage: node check.mjs <baseUrl> [--live] [--out dir]
-// red = would block a deploy once blocking is on. yellow = worth fixing, never blocks.
+// red = blocks the deploy. yellow = worth fixing, never blocks.
 // config.json "ignore": [{ "id": "...", "match": "text", "why": "reason" }] silences an accepted finding.
 import { chromium } from "playwright-core";
 import { createRequire } from "node:module";

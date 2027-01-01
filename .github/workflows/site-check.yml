@@ -1,15 +1,21 @@
-# 每次 push 到 main：建置 → 檢查新版本 → 等正式網站更新 → 檢查正式網站 → 結果寫進 HQ。
-# 不用 AI、不用金鑰（用 GitHub 簽發的短效身分驗證）。目前只警告，不擋上線。
+# 每次 push 到 main：建置 → 檢查新版本 → 沒有紅燈才推到 live 分支 → Cloudflare 從 live 上線 → 檢查正式網站 → 結果寫進 HQ。
+# 不用 AI、不用金鑰（用 GitHub 簽發的短效身分驗證）。有紅燈就不上線，正式網站維持上一版（2027-01-01）。
+# 修好再 push 就會自動上線。Sony 點頭要直接放行：Actions → site-check → Run workflow 勾 force，或 git push origin main:live --force。
 name: site-check
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force:
+        description: 有紅燈也直接上線（要 Sony 點頭）
+        type: boolean
+        default: false
 concurrency:
   group: site-check
   cancel-in-progress: true
 permissions:
-  contents: read
+  contents: write
   id-token: write
 jobs:
   check:
@@ -17,6 +23,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,8 +39,22 @@ jobs:
           npx -y wrangler@4 dev --port 8787 --ip 127.0.0.1 > wrangler-dev.log 2>&1 &
           for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:8787/ && break; sleep 1; done
           timeout 600 node .github/site-check/check.mjs http://127.0.0.1:8787 --out out
+      - name: Release only when there is no red
+        id: gate
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          red=$(jq -r '.red' out/build.json 2>/dev/null || echo missing)
+          if [ "$red" = "0" ] || [ "$FORCE" = "true" ]; then
+            git push --force origin "HEAD:refs/heads/live"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "**沒有上線：紅燈 $red。正式網站維持上一版。**" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Wait for the live site
         id: live
+        if: steps.gate.outputs.released == 'true'
         run: |
           domain=$(node -p "require('./.github/site-check/config.json').domain")
           want=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -1)
@@ -44,6 +66,7 @@ jobs:
           echo "went_live=$ok" >> "$GITHUB_OUTPUT"
           echo "domain=$domain" >> "$GITHUB_OUTPUT"
       - name: Check the live site
+        if: steps.gate.outputs.released == 'true'
         continue-on-error: true
         run: timeout 600 node .github/site-check/check.mjs "https://${{ steps.live.outputs.domain }}" --live --out out
       - name: Report to HQ
@@ -64,3 +87,6 @@ jobs:
           name: site-check
           path: out
           retention-days: 30
+      - name: Mark the run as blocked
+        if: steps.gate.outputs.released == 'false'
+        run: echo '::error::有紅燈，這一版沒有上線' && exit 1
