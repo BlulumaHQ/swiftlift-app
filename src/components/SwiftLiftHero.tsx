@@ -6,13 +6,15 @@ import gsap from "gsap";
 import { HeroStage, type HeroSlide } from "@/components/hero-stage";
 import { useLanguage } from "@/contexts/LanguageContext";
 import heroDevices from "@/assets/hero-bg-desktop.webp";
-import wallOfSites from "@/assets/about-workspace.jpg";
-import twoVersions from "@/assets/about-transform.jpg";
-import genesB from "@/assets/portfolio-genes-b.webp";
-import a57B from "@/assets/portfolio-architect57-b.webp";
-import phoenixB from "@/assets/portfolio-phoenix-remodel-b.webp";
-import presoteaB from "@/assets/portfolio-presotea-b.webp";
-import oneParkB from "@/assets/portfolio-one-park-b.webp";
+import wallOfSites from "@/assets/about-workspace.webp";
+import wallOfSitesSm from "@/assets/about-workspace-sm.webp";
+import twoVersions from "@/assets/about-transform.webp";
+import twoVersionsSm from "@/assets/about-transform-sm.webp";
+import genesB from "@/assets/hero-card-genes-b.webp";
+import a57B from "@/assets/hero-card-architect57-b.webp";
+import phoenixB from "@/assets/hero-card-phoenix-remodel-b.webp";
+import presoteaB from "@/assets/hero-card-presotea-b.webp";
+import oneParkB from "@/assets/hero-card-one-park-b.webp";
 
 // Space above the hero (fixed header + offset): 60px on phones, 88px from lg (measured).
 export const SL_HERO_H =
@@ -32,8 +34,8 @@ function Copy({ eyebrow, title, body, primary, secondary, main = false, narrow =
 }) {
   const H = main ? "h1" : "h2";
   return (
-    <div className="mx-auto flex h-full max-w-6xl flex-col justify-center gap-3 px-6 pb-16 md:gap-5 md:pb-12">
-      <p data-hero-in className="sl-eyebrow text-sm !text-[hsl(var(--highlight))]">{eyebrow}</p>
+    <div className="mx-auto flex h-full max-w-6xl flex-col justify-center gap-3 px-6 pb-16 pt-5 md:pt-0 md:gap-5 md:pb-12">
+      <p data-hero-in className="sl-eyebrow text-[12.5px] sm:text-sm !text-[hsl(var(--highlight))]">{eyebrow}</p>
       <H
         data-hero-title
         className={`${narrow ? "max-w-[560px] text-[clamp(1.75rem,4.4vw,3.3rem)]" : "max-w-[720px] text-[clamp(1.75rem,5.2vw,3.6rem)]"} font-display font-black leading-[1.04] tracking-[-0.02em] text-white`}
@@ -159,7 +161,7 @@ export function SwiftLiftHero({ variant = "home" }: { variant?: "home" | "start"
       ),
     },
     {
-      kind: "photo", src: wallOfSites, alt: en ? "A wall of websites designed by the SwiftLift team" : "SwiftLift 團隊設計的網站作品牆", reveal: "circle", textFx: "lines",
+      kind: "photo", src: wallOfSites, srcSm: wallOfSitesSm, alt: en ? "A wall of websites designed by the SwiftLift team" : "SwiftLift 團隊設計的網站作品牆", reveal: "circle", textFx: "lines",
       content: (
         <Copy
           eyebrow={en ? "03 · Real designer, real work" : "03 · 真正的設計師"}
@@ -171,7 +173,7 @@ export function SwiftLiftHero({ variant = "home" }: { variant?: "home" | "start"
       ),
     },
     {
-      kind: "photo", src: twoVersions, alt: en ? "An old website next to its two new SwiftLift versions" : "舊網站與兩個 SwiftLift 新版本並排", reveal: "diagonal", textFx: "blur",
+      kind: "photo", src: twoVersions, srcSm: twoVersionsSm, alt: en ? "An old website next to its two new SwiftLift versions" : "舊網站與兩個 SwiftLift 新版本並排", reveal: "diagonal", textFx: "blur",
       content: (
         <Copy
           eyebrow={en ? "04 · No risk" : "04 · 零風險"}

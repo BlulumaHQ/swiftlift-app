@@ -4,7 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ScrollReveal from "@/components/ScrollReveal";
 import MagneticButton from "@/components/MagneticButton";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { PRICING, formatPrice, STRIPE_LINKS } from "@/lib/pricing";
 import {

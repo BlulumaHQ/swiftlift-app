@@ -1,12 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
+import { PostgrestClient } from "@supabase/postgrest-js";
 import { useQuery } from "@tanstack/react-query";
 
 // Public catalog only: never share the site's authenticated backend client.
-const cms = createClient(
-  "https://uzdjwpkgldzhnoxjeyrw.supabase.co",
-  "sb_publishable_ifsg2zxajGqu19GsJ2X4RQ_KHBHGIvi",
-  { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
-);
+const cms = new PostgrestClient("https://uzdjwpkgldzhnoxjeyrw.supabase.co/rest/v1", {
+  headers: { apikey: "sb_publishable_ifsg2zxajGqu19GsJ2X4RQ_KHBHGIvi" },
+});
 
 export type PortfolioItem = {
   id: string;

@@ -1,11 +1,15 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      // Tracking files load right after the page itself; events are queued from the first moment, so none are lost.
+      function later(el){var add=function(){document.head.appendChild(el)};document.readyState==="complete"?add():addEventListener("load",add)}
+    </script>
     <script type="text/javascript">
       (function(c,l,a,r,i,t,y){
           c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
           t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-          y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+          later(t);
       })(window, document, "clarity", "script", "w3bwv1d1z3");
     </script>
     <meta charset="UTF-8" />
@@ -16,10 +20,6 @@
     <link rel="preload" as="font" type="font/woff2" href="/fonts/archivo-latin-wght-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/archivo-latin-wght-italic.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin-wght-normal.woff2" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" /></noscript>
 
     <!-- Favicon -->
   <link rel="icon" type="image/png" href="/favicon.png" />
@@ -64,7 +64,7 @@
 
     <!-- ChatGPT Ads pixel (swiftlift.app) -->
     <script>
-      !function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(j,f);}(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
+      !function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;later(j);}(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
       oaiq("init",{pixelId:"9mP5GFqmtLJhjau6WTEZ1M"});
     </script>
 
@@ -73,7 +73,7 @@
       !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
       n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-      t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+      t.src=v;later(t)}(window,
       document,'script','https://connect.facebook.net/en_US/fbevents.js');
       fbq('init', '1247056330430476');
       fbq('track', 'PageView');

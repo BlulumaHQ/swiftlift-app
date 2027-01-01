@@ -3,7 +3,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { externalSupabase as supabase, EXTERNAL_SUPABASE_URL, EXTERNAL_SUPABASE_ANON_KEY } from "@/lib/externalSupabase";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingCart, X, Check, AlertTriangle,
   ChevronUp, ChevronDown, Mail, Shield, Sparkles, Package, Server

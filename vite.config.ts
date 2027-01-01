@@ -18,6 +18,10 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [react(), mode === "development" && componentTagger(), sitemapPlugin(), prerenderPlugin()].filter(Boolean),
+  build: {
+    manifest: true, // the pre-render reads it for asset names and page files, then deletes it
+    cssCodeSplit: false, // one stylesheet: the pre-rendered HTML must be styled before any JS runs
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

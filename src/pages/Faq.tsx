@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Plus } from "lucide-react";
 import { SEO_ROUTES } from "@/lib/seoRoutes";
 import { FAQ_CATEGORIES } from "@/lib/faqContent";
@@ -93,6 +93,7 @@ const FaqContent = () => {
                             </motion.div>
                           )}
                         </AnimatePresence>
+                        {!isOpen && <div hidden>{item.a[lang]}</div>}
                       </div>
                     );
                   })}

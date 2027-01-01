@@ -5,7 +5,7 @@ import { STRIPE_LINKS } from "@/lib/pricing";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Check, CreditCard, AlertCircle, Hash, ArrowRight } from "lucide-react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 
 const RevisionPaymentContent = () => {
   const [searchParams] = useSearchParams();

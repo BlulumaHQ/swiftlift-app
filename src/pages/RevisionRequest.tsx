@@ -4,7 +4,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Check, Lock, ChevronDown, User, Building2, Mail, AlertCircle, Upload, Link as LinkIcon, MessageSquare, Palette, Search, Zap, Share2, FileText } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 
 interface Addon {
   id: string;

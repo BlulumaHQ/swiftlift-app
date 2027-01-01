@@ -1,11 +1,9 @@
 import { useState, useCallback } from "react";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
-import Preloader from "@/components/Preloader";
 import { IndexContent } from "./Index";
 import { Link } from "react-router-dom";
 import swiftsiteLogo from "@/assets/swiftsite-logo.svg";
 
-const PRELOADER_KEY = "swiftlift_visited";
 
 const MinimalHeader = () => {
   return (
@@ -32,17 +30,9 @@ const MinimalFooter = () => {
 };
 
 const Start = () => {
-  const [showPreloader, setShowPreloader] = useState(() => !sessionStorage.getItem(PRELOADER_KEY));
-
-  const handlePreloaderComplete = useCallback(() => {
-    setShowPreloader(false);
-    sessionStorage.setItem(PRELOADER_KEY, "1");
-  }, []);
-
   return (
     <LanguageProvider>
       <div className="min-h-screen bg-background scroll-smooth">
-        {showPreloader && <Preloader onComplete={handlePreloaderComplete} />}
         <MinimalHeader />
         <IndexContent variant="start" />
         <MinimalFooter />

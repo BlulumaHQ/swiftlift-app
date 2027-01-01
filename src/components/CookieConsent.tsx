@@ -62,7 +62,7 @@ const CookieConsent = () => {
             <button
               onClick={accept}
               className="text-sm font-medium px-4 py-2 rounded-md transition-colors whitespace-nowrap"
-              style={{ background: "#5887DA", color: "#fff" }}
+              style={{ background: "#2F63BF", color: "#fff" }}
             >
               Accept All
             </button>
@@ -133,7 +133,7 @@ const CookieConsent = () => {
             <button
               onClick={savePrefs}
               className="w-full mt-5 text-sm font-medium px-4 py-2.5 rounded-md transition-colors"
-              style={{ background: "#5887DA", color: "#fff" }}
+              style={{ background: "#2F63BF", color: "#fff" }}
             >
               Save Preferences
             </button>

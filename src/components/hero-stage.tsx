@@ -12,6 +12,7 @@ export type Canvas = "flow" | "dots" | "none";
 export type HeroSlide = {
   kind: "designed" | "photo";
   src?: string;
+  srcSm?: string; // smaller copy for phones
   alt?: string;
   reveal: Reveal;
   textFx: TextFx;
@@ -119,8 +120,9 @@ function DesignedBg({ mode, color, bg, active }: { mode: Canvas; color: string; 
 
 /* ---------- photo layer, split into strips for shutter/slice reveals ---------- */
 function PhotoLayer({ slide, strips, dir }: { slide: HeroSlide; strips: number; dir: "v" | "h" }) {
+  const srcSet = slide.srcSm ? `${slide.srcSm} 900w, ${slide.src} 1600w` : undefined;
   if (strips <= 1)
-    return <img data-photo src={slide.src} alt={slide.alt ?? ""} className="absolute inset-0 h-full w-full object-cover object-[65%_center]" />;
+    return <img data-photo src={slide.src} srcSet={srcSet} sizes="100vw" alt={slide.alt ?? ""} className="absolute inset-0 h-full w-full object-cover object-[65%_center]" />;
   return (
     <div className="absolute inset-0">
       {Array.from({ length: strips }).map((_, i) => (
@@ -137,6 +139,8 @@ function PhotoLayer({ slide, strips, dir }: { slide: HeroSlide; strips: number; 
           <img
             data-photo
             src={slide.src}
+            srcSet={srcSet}
+            sizes="100vw"
             alt={i === 0 ? (slide.alt ?? "") : ""}
             className="absolute max-w-none object-cover object-[65%_center]"
             style={
@@ -156,6 +160,14 @@ export function HeroStage({
   accent = "#fff", aside, intervalMs = 7000, track = "rgba(255,255,255,.35)",
 }: Props) {
   const [cur, setCur] = useState(0);
+  // Photos behind the first slide wait until the page itself has loaded, so they never slow the first screen.
+  const [photosReady, setPhotosReady] = useState(false);
+  useEffect(() => {
+    let t = 0;
+    const soon = () => { t = window.setTimeout(() => setPhotosReady(true), 1200); };
+    if (document.readyState === "complete") soon(); else window.addEventListener("load", soon, { once: true });
+    return () => { clearTimeout(t); window.removeEventListener("load", soon); };
+  }, []);
   const root = useRef<HTMLElement>(null);
   const layers = useRef<(HTMLDivElement | null)[]>([]);
   const texts = useRef<(HTMLDivElement | null)[]>([]);
@@ -251,7 +263,7 @@ export function HeroStage({
             <DesignedBg mode={s.canvas ?? "none"} color={canvasColor} bg={designedBg} active={i === cur} />
           ) : (
             <>
-              <PhotoLayer slide={s} strips={s.reveal === "shutters" ? 8 : s.reveal === "slices" ? 6 : 1} dir={s.reveal === "slices" ? "h" : "v"} />
+              {(photosReady || cur > 0) && <PhotoLayer slide={s} strips={s.reveal === "shutters" ? 8 : s.reveal === "slices" ? 6 : 1} dir={s.reveal === "slices" ? "h" : "v"} />}
               <div className="pointer-events-none absolute inset-0" style={{ background: overlay }} />
             </>
           )}

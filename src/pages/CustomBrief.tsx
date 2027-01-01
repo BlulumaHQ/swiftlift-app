@@ -6,7 +6,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PreviewSelector from "@/components/PreviewSelector";
 import { toast } from "@/hooks/use-toast";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Check, Send } from "lucide-react";
 import { externalSupabase as supabase } from "@/lib/externalSupabase";
 import { PRICING, formatPrice, formatRange } from "@/lib/pricing";

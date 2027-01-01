@@ -7,7 +7,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PreviewSelector from "@/components/PreviewSelector";
 import { Check, CreditCard, AlertCircle, User, Building2, Mail } from "lucide-react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { getOrCreateProjectId } from "@/lib/projectId";
 
 const STARTER_INCLUDED = [

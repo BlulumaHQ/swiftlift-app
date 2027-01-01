@@ -1,5 +1,5 @@
 import { useRef, type ReactNode, type MouseEvent, type CSSProperties } from "react";
-import { motion, useMotionValue, useSpring } from "framer-motion";
+import { m as motion, useMotionValue, useSpring } from "framer-motion";
 
 interface MagneticButtonProps {
   children: ReactNode;

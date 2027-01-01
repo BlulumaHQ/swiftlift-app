@@ -9,7 +9,6 @@ import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
 import { translations, t } from "@/lib/translations";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import Preloader from "@/components/Preloader";
 import Portfolio from "@/components/Portfolio";
 import { ScrollShot } from "@/components/ScrollShot";
 import { useShots } from "@/lib/cmsPortfolio";
@@ -19,9 +18,7 @@ import a57After from "@/assets/portfolio-architect57-b.webp";
 import beforeKchen from "@/assets/before-kchen.webp";
 import beforeLittleMountain from "@/assets/before-little-mountain.webp";
 import { Check, Plus, Star, ChevronLeft, ChevronRight as ChevronRightIcon, Shield, Loader2, CheckCircle2, Clock, Mail, Copy, Palette, Globe, ArrowRight } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { externalSupabase as supabase } from "@/lib/externalSupabase";
-import { externalSupabase } from "@/lib/externalSupabase";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { getOrCreateProjectId } from "@/lib/projectId";
 
 function generateClientId(): string {
@@ -38,7 +35,6 @@ import { SEO_ROUTES } from "@/lib/seoRoutes";
 import { HOME_FAQS } from "@/lib/faqContent";
 import { INDUSTRY_PAGES } from "@/lib/industryContent";
 
-const PRELOADER_KEY = "swiftlift_visited";
 
 declare global {
   interface Window {
@@ -300,6 +296,8 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
         source_app: "landing_page",
       };
 
+      // Loaded only when the form is sent, so visitors do not download it up front.
+      const { externalSupabase } = await import("@/lib/externalSupabase");
       const { error: leadsError } = await externalSupabase.from("leads").insert(leadsPayload);
       if (leadsError) {
         const debugMsg = [
@@ -331,7 +329,7 @@ const MultiStepIntake = ({ variant = "hero" }: { variant?: "hero" | "cta" }) => 
       }
 
       try {
-        await supabase.functions.invoke("send-intake-confirmation", {
+        await externalSupabase.functions.invoke("send-intake-confirmation", {
           body: {
             _t: formLoadedAt,
             website_hp: websiteHp,
@@ -1201,6 +1199,7 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
                       </motion.div>
                     )}
                   </AnimatePresence>
+                  {!isOpen && <div hidden>{item.a}</div>}
                 </div>
               );
             })}
@@ -1248,17 +1247,9 @@ const IndexContent = ({ variant = "home" }: { variant?: "home" | "start" }) => {
 export { IndexContent };
 
 const Index = () => {
-  const [showPreloader, setShowPreloader] = useState(() => !sessionStorage.getItem(PRELOADER_KEY));
-
-  const handlePreloaderComplete = useCallback(() => {
-    setShowPreloader(false);
-    sessionStorage.setItem(PRELOADER_KEY, "1");
-  }, []);
-
   return (
     <LanguageProvider>
       <div className="min-h-screen bg-background scroll-smooth">
-        {showPreloader && <Preloader onComplete={handlePreloaderComplete} />}
         <Header />
         <IndexContent />
         <Footer />

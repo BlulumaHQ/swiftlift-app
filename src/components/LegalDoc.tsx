@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { SEO_ROUTES } from "@/lib/seoRoutes";
 

@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createServer, type Plugin, type ResolvedConfig } from "vite";
-import { cleanHtml } from "./cleanHtml";
+import { pagePreloads, readManifest, styledHtml } from "./styledHtml";
 import { SEO_ROUTES, SITE } from "../src/lib/seoRoutes";
 import { INDUSTRY_PAGES } from "../src/lib/industryContent";
 import { insights } from "../src/lib/insights";
@@ -46,18 +46,8 @@ const SERVICE = {
   provider: { "@id": `${SITE}/#organization` },
 };
 
-/** Closed accordions leave their answers out of the markup: put each visible FAQ answer back under its question. */
-function addFaqAnswers(text: string) {
-  const faqs = [...[...ALL_FAQS, ...HOME_FAQS].map((f) => ({ q: f.q.en, a: f.a.en })), ...INDUSTRY_PAGES.flatMap((p) => p.faqs)];
-  for (const { q, a } of new Map(faqs.map((f) => [f.q, f])).values()) {
-    if (text.includes(esc(a))) continue;
-    text = text.replace(new RegExp(`<(p|h[2-6])>${esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</\\1>`), (m) => `${m}<p>${esc(a)}</p>`);
-  }
-  return text;
-}
-
-/** Plain-text body for every route, from the real components. Throws if a page comes out empty. */
-async function renderBodies(config: ResolvedConfig, routes: string[]) {
+/** The real page for every route, from the real components. Throws if a page comes out empty. */
+async function renderBodies(config: ResolvedConfig, routes: string[], manifest: ReturnType<typeof readManifest>) {
   // The dev server compiles JSX for React's development runtime, which is empty under NODE_ENV=production.
   const env = process.env.NODE_ENV;
   process.env.NODE_ENV = "development";
@@ -70,19 +60,13 @@ async function renderBodies(config: ResolvedConfig, routes: string[]) {
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   try {
-    const { renderRoute } = (await server.ssrLoadModule("/src/prerender.tsx")) as { renderRoute: (p: string) => string };
+    const { renderRoute, ready } = (await server.ssrLoadModule("/src/prerender.tsx")) as { renderRoute: (p: string) => string; ready: () => Promise<unknown> };
+    await ready();
     return Object.fromEntries(
       routes.map((r) => {
-        let text = addFaqAnswers(cleanHtml(renderRoute(r)));
-        // The /faq questions are plain buttons (dropped by cleanHtml): list every question with its answer.
-        if (r === "/faq") {
-          const qa = ALL_FAQS.map((f) => `<h2>${esc(f.q.en)}</h2><p>${esc(f.a.en)}</p>`).join("");
-          for (const f of ALL_FAQS) text = text.replace(`<p>${esc(f.a.en)}</p>`, "");
-          text = text.includes("<footer>") ? text.replace("<footer>", () => `${qa}<footer>`) : text + qa;
-        }
-        if (!text.includes("<h1>")) throw new Error(`no H1 in pre-rendered text for ${r}`);
-        const i = text.indexOf("<footer>");
-        return [r, i < 0 ? `<main>${text}</main>` : `<main>${text.slice(0, i)}</main>${text.slice(i)}`];
+        const html = styledHtml(renderRoute(r), config.root, manifest);
+        if (!/<h1[\s>]/.test(html)) throw new Error(`no H1 in pre-rendered page for ${r}`);
+        return [r, html];
       }),
     );
   } finally {
@@ -91,9 +75,9 @@ async function renderBodies(config: ResolvedConfig, routes: string[]) {
   }
 }
 
-// Invisible until React replaces it (no flash of unstyled text); shown when JavaScript is off.
-const HIDE = "position:absolute;inset:0;overflow:hidden;opacity:0;pointer-events:none";
-const SHOW = `<noscript><style>[data-prerender]{position:static!important;overflow:visible!important;opacity:1!important;pointer-events:auto!important;max-width:760px;margin:0 auto;padding:24px;line-height:1.6}</style></noscript>`;
+// Shown straight away with the site's own styles; React then takes over the same markup.
+// Visitors who chose 中文 earlier keep it hidden for that moment, so English never flashes.
+const HEAD = `<script>try{if(localStorage.getItem("siteLanguage")==="zh")document.documentElement.classList.add("pre-zh")}catch(e){}</script><style>.pre-zh [data-prerender]{visibility:hidden}</style><noscript><style>[data-prerender] [style*="opacity:0"]{opacity:1!important;transform:none!important}</style></noscript>`;
 
 export default function prerenderPlugin(): Plugin {
   let config: ResolvedConfig;
@@ -106,7 +90,9 @@ export default function prerenderPlugin(): Plugin {
     async closeBundle() {
       const out = path.resolve(config.root, config.build.outDir);
       const template = fs.readFileSync(path.join(out, "index.html"), "utf8");
-      const bodies = await renderBodies(config, Object.keys(SEO_ROUTES));
+      const manifest = readManifest(out);
+      const preloads = pagePreloads(path.join(config.root, "src/AppRoutes.tsx"), manifest);
+      const bodies = await renderBodies(config, Object.keys(SEO_ROUTES), manifest);
       let n = 0;
       for (const [route, m] of Object.entries(SEO_ROUTES)) {
         const url = `${SITE}${route}`;
@@ -186,8 +172,8 @@ export default function prerenderPlugin(): Plugin {
         const ld = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
         html = html.replace("</head>", `    <script type="application/ld+json">${ld}</script>\n  </head>`);
         html = html
-          .replace("</head>", () => `  ${SHOW}\n  </head>`)
-          .replace('<div id="root"></div>', () => `<div id="root"><div data-prerender style="${HIDE}">${bodies[route]}</div></div>`);
+          .replace("</head>", () => `  ${HEAD}${preloads(route)}\n  </head>`)
+          .replace('<div id="root"></div>', () => `<div id="root"><div data-prerender>${bodies[route]}</div></div>`);
         const file = route === "/" ? "index.html" : `${route.slice(1)}.html`;
         fs.mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
         fs.writeFileSync(path.join(out, file), html);

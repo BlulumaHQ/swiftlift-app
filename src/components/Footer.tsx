@@ -40,7 +40,7 @@ const Footer = () => {
   const columns = (
     <>
       <div>
-        <h4 className={headCls}>{lang === "en" ? "Navigation" : "導航"}</h4>
+        <h3 className={headCls}>{lang === "en" ? "Navigation" : "導航"}</h3>
         <nav className="flex flex-col gap-2" aria-label="Footer navigation">
           {navItems.map((item) => (
             <a key={item.href} href={item.href} onClick={(e) => handleNavClick(e, item.href)} className={linkCls}>
@@ -53,7 +53,7 @@ const Footer = () => {
         </nav>
       </div>
       <div>
-        <h4 className={headCls}>{lang === "en" ? "Industries" : "產業"}</h4>
+        <h3 className={headCls}>{lang === "en" ? "Industries" : "產業"}</h3>
         <div className="flex flex-col gap-2">
           {INDUSTRY_PAGES.map((p) => (
             <Link key={p.slug} to={`/website-redesign/${p.slug}`} className={linkCls}>
@@ -63,7 +63,7 @@ const Footer = () => {
         </div>
       </div>
       <div>
-        <h4 className={headCls}>{lang === "en" ? "Resources" : "資源"}</h4>
+        <h3 className={headCls}>{lang === "en" ? "Resources" : "資源"}</h3>
         <div className="flex flex-col gap-2">
           <Link to="/faq" className={linkCls}>{lang === "en" ? "FAQ" : "常見問題"}</Link>
           <Link to="/insights" className={linkCls}>{lang === "en" ? "Insights" : "文章"}</Link>

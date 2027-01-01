@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { AlertTriangle, Check, ExternalLink, FileText, ImagePlus, Info, Loader2, X } from "lucide-react";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import Header from "@/components/Header";
