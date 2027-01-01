@@ -33,7 +33,7 @@ Start one helper agent for B and make A yourself, in parallel (this handbook is 
 - Each page 14,000 to 19,000 tokens, written in one go. The picture addresses are the public ones: `https://czdbnlewbbwbtgjjwute.supabase.co/storage/v1/object/public/preview-assets/...`
 - `lab-pages/mainland.html` shows the level of finish (the owner gave it 9 of 10). Look at its slider, separate phone layout and spacing. Do not copy its look.
 - While writing, the photos finish: fetch them, look at each once. A photo with invented lettering, wrong hands or tools, or a cut-off subject is ordered again once with a simpler prompt, or not used.
-- Last line of the footer ends with: SwiftLift `Design by <a href="https://swiftlift.app" target="_blank" rel="noopener">SwiftLift.app</a>`, SwiftSite `Website by <a href="https://swiftsite.ca" target="_blank" rel="noopener">SwiftSite</a>`.
+- Last line of the footer ends with: SwiftLift `Design by <a href="https://swiftlift.app" target="_blank" rel="nofollow noopener">SwiftLift.app</a>`, SwiftSite `Website by <a href="https://swiftsite.ca" target="_blank" rel="nofollow noopener">SwiftSite</a>`.
 - `<head>` has `<meta name="robots" content="noindex, nofollow">`.
 
 ## 4. Look here, fix here
